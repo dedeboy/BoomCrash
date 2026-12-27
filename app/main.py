@@ -41,23 +41,24 @@ from boomcrash.engine import Engine, EngineConfig
 from boomcrash.memory import Memory
 from boomcrash.symbols import all_symbols, resolve
 
-Window.clearcolor = (0.024, 0.082, 0.090, 1)
+Window.clearcolor = (0.027, 0.051, 0.094, 1)
 
-COL_INK = (0.024, 0.082, 0.090, 1)
-COL_INK2 = (0.039, 0.133, 0.145, 1)
-COL_PANEL = (0.055, 0.173, 0.188, 1)
-COL_PANEL2 = (0.063, 0.204, 0.224, 1)
-COL_WELL = (0.020, 0.071, 0.078, 1)
-COL_LINE = (0.114, 0.259, 0.275, 1)
-COL_LINE_SOFT = (0.082, 0.196, 0.212, 1)
-COL_TEXT = (0.933, 0.965, 0.949, 1)
-COL_MUTED = (0.576, 0.678, 0.655, 1)
-COL_AMBER = (0.957, 0.725, 0.310, 1)
-COL_AQUA = (0.365, 0.851, 0.784, 1)
-COL_BOOM = (0.259, 0.851, 0.612, 1)
-COL_CRASH = (1.0, 0.443, 0.502, 1)
+COL_INK = (0.027, 0.051, 0.094, 1)
+COL_INK2 = (0.043, 0.082, 0.149, 1)
+COL_PANEL = (0.059, 0.114, 0.200, 1)
+COL_PANEL2 = (0.075, 0.137, 0.239, 1)
+COL_WELL = (0.024, 0.043, 0.078, 1)
+COL_LINE = (0.114, 0.200, 0.329, 1)
+COL_LINE_SOFT = (0.086, 0.157, 0.267, 1)
+COL_TEXT = (0.914, 0.945, 1.0, 1)
+COL_MUTED = (0.518, 0.600, 0.722, 1)
+COL_PRIMARY = (0.231, 0.510, 0.965, 1)
+COL_AMBER = (0.961, 0.620, 0.043, 1)
+COL_AQUA = (0.133, 0.827, 0.933, 1)
+COL_BOOM = (0.133, 0.773, 0.369, 1)
+COL_CRASH = (0.937, 0.267, 0.267, 1)
 COL_WARN = COL_AMBER
-COL_GRID = (0.065, 0.176, 0.184, 1)
+COL_GRID = (0.055, 0.118, 0.204, 1)
 
 PHASE_COLOR = {"warmup": COL_MUTED, "normal": COL_AQUA, "due": COL_AMBER, "overdue": COL_CRASH}
 STEP_NAMES = ("drift", "armed", "spike", "cool")
@@ -85,6 +86,43 @@ def make_label(text, size=12, color=COL_TEXT, bold=False, halign="left", valign=
     return lbl
 
 
+class LogoWidget(Widget):
+    def __init__(self, **kw):
+        kw.setdefault("size_hint", (None, None))
+        kw.setdefault("size", (dp(42), dp(42)))
+        super().__init__(**kw)
+        self.bind(pos=self._redraw, size=self._redraw)
+        self._redraw()
+
+    def _redraw(self, *_):
+        self.canvas.clear()
+        x, y = self.pos
+        w, h = self.size
+        if w < 2 or h < 2:
+            return
+        with self.canvas:
+            Color(*COL_PANEL)
+            RoundedRectangle(pos=(x, y), size=(w, h), radius=[dp(10)])
+            Color(*COL_PRIMARY)
+            Line(points=[
+                x + w * 0.5, y + h * 0.94,
+                x + w * 0.88, y + h * 0.73,
+                x + w * 0.88, y + h * 0.27,
+                x + w * 0.5, y + h * 0.06,
+                x + w * 0.12, y + h * 0.27,
+                x + w * 0.12, y + h * 0.73,
+            ], close=True, width=dp(1.8))
+            Color(*COL_AQUA)
+            Line(rounded_rectangle=(x + w * 0.28, y + h * 0.36, w * 0.44, h * 0.34, dp(4)),
+                 width=dp(1.5))
+            Color(*COL_BOOM)
+            Line(points=[x + w * 0.5, y + h * 0.70, x + w * 0.5, y + h * 0.82], width=dp(1.8))
+            Line(circle=(x + w * 0.5, y + h * 0.84, dp(2.0)), width=dp(1.8))
+            Color(*COL_AQUA)
+            Line(circle=(x + w * 0.41, y + h * 0.53, dp(1.25)), width=dp(1.8))
+            Line(circle=(x + w * 0.59, y + h * 0.53, dp(1.25)), width=dp(1.8))
+
+
 class RingWidget(Widget):
     def __init__(self, **kw):
         super().__init__(**kw)
@@ -92,7 +130,7 @@ class RingWidget(Widget):
         with self.canvas:
             Color(*COL_LINE)
             self.bg_ring = Line(width=dp(12), circle=(0, 0, 1, 0, 360))
-            self.fg_color = Color(*COL_AMBER)
+            self.fg_color = Color(*COL_PRIMARY)
             self.fg_ring = Line(width=dp(12), circle=(0, 0, 1, 0, 0))
         self.bind(pos=self._redraw, size=self._redraw)
 
@@ -179,7 +217,7 @@ class SparkWidget(Widget):
                 y = y0 + pad + ((vals[i] - lo) / span) * (h - 2 * pad)
                 Color(*mark_color)
                 Line(circle=(x, y, dp(5)), width=dp(2))
-            Color(*COL_AMBER)
+            Color(*COL_PRIMARY)
             lx = x0 + w - pad
             ly = y0 + pad + ((vals[-1] - lo) / span) * (h - 2 * pad)
             Line(circle=(lx, ly, dp(4)), width=dp(2))
@@ -212,7 +250,7 @@ class Field(BoxLayout):
             background_active="",
             background_color=COL_WELL,
             foreground_color=COL_TEXT,
-            cursor_color=COL_AMBER,
+            cursor_color=COL_PRIMARY,
             padding=[dp(12), dp(10)],
             font_size=dp(15),
             size_hint_y=0.68,
@@ -264,10 +302,13 @@ class DashboardScreen(Screen):
         root = BoxLayout(orientation="vertical", padding=[dp(14), dp(12)], spacing=dp(9))
 
         top = BoxLayout(size_hint_y=None, height=dp(46))
+        brand_row = BoxLayout(orientation="horizontal", spacing=dp(8))
+        brand_row.add_widget(LogoWidget())
         brand = BoxLayout(orientation="vertical")
-        brand.add_widget(make_label("BoomCrash", size=19, bold=True, size_hint_y=0.62))
-        brand.add_widget(make_label("spike timing desk", size=10, color=COL_MUTED, size_hint_y=0.38))
-        top.add_widget(brand)
+        brand.add_widget(make_label("BoomCrash EA", size=18, bold=True, size_hint_y=0.62))
+        brand.add_widget(make_label("algorithmic trading terminal", size=9, color=COL_MUTED, size_hint_y=0.38))
+        brand_row.add_widget(brand)
+        top.add_widget(brand_row)
         self.conn_lbl = make_label("● offline", size=11, color=COL_MUTED, bold=True,
                                    halign="right", size_hint_x=0.42)
         top.add_widget(self.conn_lbl)
@@ -280,7 +321,7 @@ class DashboardScreen(Screen):
         bar = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
         bar_card = BoxLayout(padding=[dp(8), dp(6)], size_hint_x=0.68)
         card(bar_card, radius=14, bg=COL_PANEL, border=COL_LINE_SOFT)
-        self.symbol_btn = Button(text="BOOM1000  ·  tap to start", background_normal="",
+        self.symbol_btn = Button(text="BOOM1000  ·  start EA", background_normal="",
                                  background_color=(0, 0, 0, 0), color=COL_BOOM,
                                  bold=True, font_size=dp(14))
         self.symbol_btn.bind(on_release=lambda *_: app_ref.toggle_agent())
@@ -319,9 +360,9 @@ class DashboardScreen(Screen):
                              padding=[dp(14), dp(10)], spacing=dp(8))
         card(sig_card, radius=14, bg=COL_PANEL, border=COL_LINE_SOFT)
         sig_left = BoxLayout(orientation="vertical", spacing=dp(2))
-        sig_left.add_widget(make_label("Signal", size=10, color=COL_MUTED, size_hint_y=0.26))
-        self.signal = make_label("standby", size=14, color=COL_AMBER, bold=True, size_hint_y=0.34)
-        self.signal_reason = make_label("Pick a symbol in Setup, then start the agent.",
+        sig_left.add_widget(make_label("EA signal", size=10, color=COL_MUTED, size_hint_y=0.26))
+        self.signal = make_label("standby", size=14, color=COL_PRIMARY, bold=True, size_hint_y=0.34)
+        self.signal_reason = make_label("Pick a symbol in EA setup, then start the EA bot.",
                                         size=10, color=COL_MUTED, size_hint_y=0.40)
         sig_left.add_widget(self.signal)
         sig_left.add_widget(self.signal_reason)
@@ -332,10 +373,10 @@ class DashboardScreen(Screen):
         body.add_widget(sig_card)
 
         btns = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
-        self.start_btn = Button(text="Start agent", background_normal="", background_color=COL_AMBER,
-                                color=(0.13, 0.08, 0.01, 1), bold=True, font_size=dp(14))
+        self.start_btn = Button(text="Start EA bot", background_normal="", background_color=COL_PRIMARY,
+                                color=(0.97, 0.98, 1.0, 1), bold=True, font_size=dp(14))
         self.start_btn.bind(on_release=lambda *_: app_ref.start_agent())
-        self.stop_btn = Button(text="Stop agent", background_normal="", background_color=COL_INK2,
+        self.stop_btn = Button(text="Stop EA bot", background_normal="", background_color=COL_INK2,
                                color=COL_CRASH, bold=True, font_size=dp(14), disabled=True)
         self.stop_btn.bind(on_release=lambda *_: app_ref.stop_agent())
         btns.add_widget(self.start_btn)
@@ -345,7 +386,7 @@ class DashboardScreen(Screen):
         log_card = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(128),
                              padding=[dp(13), dp(10)])
         card(log_card, radius=14, bg=COL_WELL, border=COL_LINE_SOFT)
-        self.log_lbl = make_label("Ready. Pick a symbol in Setup, then start the agent.",
+        self.log_lbl = make_label("Ready. Pick a symbol in EA setup, then start the EA bot.",
                                   size=10, color=COL_MUTED, halign="left", valign="top")
         log_card.add_widget(self.log_lbl)
         body.add_widget(log_card)
@@ -360,7 +401,7 @@ class TapeScreen(Screen):
         super().__init__(name="tape", **kw)
         self.app_ref = app_ref
         root = BoxLayout(orientation="vertical", padding=[dp(14), dp(12)], spacing=dp(9))
-        root.add_widget(make_label("Live tape", size=19, bold=True, size_hint_y=None, height=dp(34)))
+        root.add_widget(make_label("Market tape", size=19, bold=True, size_hint_y=None, height=dp(34)))
         root.add_widget(make_label("Real Deriv ticks with detected spikes marked.",
                                    size=11, color=COL_MUTED, size_hint_y=None, height=dp(20)))
         scroll, body = make_scroll_body()
@@ -390,10 +431,10 @@ class BacktestScreen(Screen):
         super().__init__(name="backtest", **kw)
         self.app_ref = app_ref
         root = BoxLayout(orientation="vertical", padding=[dp(14), dp(12)], spacing=dp(9))
-        root.add_widget(make_label("Backtest", size=19, bold=True, size_hint_y=None, height=dp(34)))
+        root.add_widget(make_label("Strategy tester", size=19, bold=True, size_hint_y=None, height=dp(34)))
         scroll, body = make_scroll_body()
 
-        section = SectionCard("Backtest on real ticks", "Deriv ticks history")
+        section = SectionCard("Strategy tester", "real tick data")
         section.body.add_widget(make_label(
             "Replay real Deriv tick history through the same spike model and pre-spike strategy.",
             size=10, color=COL_MUTED, size_hint_y=None, height=dp(34)))
@@ -404,8 +445,8 @@ class BacktestScreen(Screen):
                              background_normal="", background_color=COL_WELL, color=COL_TEXT,
                              bold=True, size_hint_x=0.42)
         controls.add_widget(self.count)
-        self.run_btn = Button(text="Run on real data", background_normal="", background_color=COL_AMBER,
-                              color=(0.13, 0.08, 0.01, 1), bold=True, font_size=dp(13))
+        self.run_btn = Button(text="Run strategy test", background_normal="", background_color=COL_PRIMARY,
+                              color=(0.97, 0.98, 1.0, 1), bold=True, font_size=dp(13))
         self.run_btn.bind(on_release=lambda *_: app_ref.run_backtest())
         controls.add_widget(self.run_btn)
         section.body.add_widget(controls)
@@ -419,7 +460,7 @@ class BacktestScreen(Screen):
         for key, title, color in (
             ("ticks", "TICKS", COL_TEXT),
             ("spikes", "SPIKES", COL_BOOM),
-            ("trades", "TRADES", COL_AMBER),
+            ("trades", "TRADES", COL_PRIMARY),
             ("win", "WIN RATE", COL_AQUA),
             ("pnl", "TOTAL P/L", COL_BOOM),
             ("dd", "MAX DRAWDOWN", COL_CRASH),
@@ -444,10 +485,10 @@ class SettingsScreen(Screen):
         super().__init__(name="setup", **kw)
         self.app_ref = app_ref
         root = BoxLayout(orientation="vertical", padding=[dp(14), dp(12)], spacing=dp(9))
-        root.add_widget(make_label("Setup", size=19, bold=True, size_hint_y=None, height=dp(34)))
+        root.add_widget(make_label("EA setup", size=19, bold=True, size_hint_y=None, height=dp(34)))
         scroll, body = make_scroll_body()
 
-        market = SectionCard("Market and account", "live Deriv")
+        market = SectionCard("Broker & symbol", "Deriv live account")
         keys = [s.key for s in all_symbols()]
         market.body.add_widget(make_label("SYMBOL", size=10, color=COL_MUTED, size_hint_y=None, height=dp(18)))
         self.symbol = Spinner(text=app_ref.cfg.symbol if app_ref.cfg.symbol in keys else keys[0],
@@ -463,7 +504,7 @@ class SettingsScreen(Screen):
         market.body.add_widget(self.tp)
         body.add_widget(market)
 
-        strat = SectionCard("Spike strategy", "pre-spike cycle")
+        strat = SectionCard("EA entry engine", "pre-spike cycle")
         self.arm = Field("Arm at P(next 25)", app_ref.cfg.strategy.arm_p_next_25, numeric=True)
         self.entry = Field("Spike entry P(next 25)", app_ref.cfg.strategy.spike_p_next_25, numeric=True)
         strat.body.add_widget(field_row(self.arm, self.entry))
@@ -475,7 +516,7 @@ class SettingsScreen(Screen):
         strat.body.add_widget(field_row(self.drift, self.attempts))
         body.add_widget(strat)
 
-        risk = SectionCard("Risk guardian", "hard limits")
+        risk = SectionCard("Risk manager", "hard limits")
         self.maxlots = Field("Max lots", app_ref.cfg.risk.max_lots, numeric=True)
         self.maxtrades = Field("Max trades per day", app_ref.cfg.risk.max_trades_per_day, numeric=True)
         risk.body.add_widget(field_row(self.maxlots, self.maxtrades))
@@ -485,17 +526,17 @@ class SettingsScreen(Screen):
         body.add_widget(risk)
 
         btns = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
-        save_btn = Button(text="Save settings", size_hint_x=0.52, background_normal="",
-                          background_color=COL_AMBER, color=(0.13, 0.08, 0.01, 1), bold=True, font_size=dp(14))
+        save_btn = Button(text="Save EA settings", size_hint_x=0.52, background_normal="",
+                          background_color=COL_PRIMARY, color=(0.97, 0.98, 1.0, 1), bold=True, font_size=dp(14))
         save_btn.bind(on_release=lambda *_: self.save())
         btns.add_widget(save_btn)
-        clear_btn = Button(text="Clear learned data", size_hint_x=0.48, background_normal="",
+        clear_btn = Button(text="Clear learned model", size_hint_x=0.48, background_normal="",
                            background_color=COL_INK2, color=COL_AQUA, bold=True, font_size=dp(13))
         clear_btn.bind(on_release=lambda *_: app_ref.clear_learned())
         btns.add_widget(clear_btn)
         body.add_widget(btns)
 
-        learned = SectionCard("Learned intervals", "local memory")
+        learned = SectionCard("Learned model", "adaptive memory")
         row = BoxLayout(size_hint_y=None, height=dp(86), spacing=dp(9))
         self.mem_samples = StatCard("SAMPLES", COL_TEXT)
         self.mem_mean = StatCard("MEAN INTERVAL", COL_AQUA)
@@ -531,7 +572,7 @@ class SettingsScreen(Screen):
             cfg.risk.max_daily_loss = max(0.0, float(self.maxloss.text or 200))
             cfg.risk.max_drawdown = max(0.0, float(self.maxdd.text or 300))
         except ValueError:
-            self.app_ref.log("bad number in a field — settings not fully applied")
+            self.app_ref.log("bad number in a field — EA settings not fully applied")
             return
         try:
             cfg.save(self.app_ref.cfg_path)
@@ -543,7 +584,7 @@ class SettingsScreen(Screen):
 
 
 class BoomCrashApp(App):
-    title = "BoomCrash"
+    title = "BoomCrash EA"
 
     def build(self):
         try:
@@ -581,8 +622,8 @@ class BoomCrashApp(App):
         nav.bind(pos=lambda *_: setattr(nav_bg, "pos", nav.pos),
                  size=lambda *_: setattr(nav_bg, "size", nav.size))
         self.nav_buttons = {}
-        for key, label in (("dashboard", "Live"), ("tape", "Tape"),
-                           ("backtest", "Test"), ("setup", "Setup")):
+        for key, label in (("dashboard", "Terminal"), ("tape", "Tape"),
+                           ("backtest", "Tester"), ("setup", "EA setup")):
             btn = Button(text=label, background_normal="", background_color=COL_INK2,
                          color=COL_MUTED, bold=True, font_size=dp(12))
             btn.bind(on_release=lambda *_a, name=key: self.show_screen(name))
@@ -609,7 +650,7 @@ class BoomCrashApp(App):
         for key, btn in self.nav_buttons.items():
             active = key == name
             btn.background_color = COL_PANEL if active else COL_INK2
-            btn.color = COL_AMBER if active else COL_MUTED
+            btn.color = COL_PRIMARY if active else COL_MUTED
         if name == "tape":
             self._update_sparks(force=True)
 
@@ -618,7 +659,7 @@ class BoomCrashApp(App):
             self.spec = resolve(self.cfg.symbol)
             kind = self.spec.kind
             color = COL_BOOM if kind == "boom" else COL_CRASH
-            self.dash.symbol_btn.text = f"{self.spec.key}  ·  {'tap to stop' if self.engine else 'tap to start'}"
+            self.dash.symbol_btn.text = f"{self.spec.key}  ·  {'stop EA' if self.engine else 'start EA'}"
             self.dash.symbol_btn.color = color
         except Exception:
             pass
@@ -674,7 +715,7 @@ class BoomCrashApp(App):
         self.dash.phase_pill.text = "connecting"
         self.dash.phase_pill.color = COL_WARN
         self.apply_symbol_labels()
-        self.log(f"starting on {spec.key} — real Deriv ticks")
+        self.log(f"starting EA on {spec.key} — real Deriv ticks")
 
         try:
             adapter = self.build_adapter()
@@ -693,30 +734,38 @@ class BoomCrashApp(App):
 
         def _run():
             last_spikes = 0
-            try:
-                engine.connect()
-                for epoch, price in engine.adapter.ticks(symbol):
+            last_err = ""
+            while not self._stop_evt.is_set():
+                try:
+                    engine.connect()
+                    last_err = ""
+                    for epoch, price in engine.adapter.ticks(symbol):
+                        if self._stop_evt.is_set():
+                            break
+                        engine.on_tick(epoch, price)
+                        spiked = engine.detector.spike_count > last_spikes
+                        if spiked:
+                            last_spikes = engine.detector.spike_count
+                            self.log(f"SPIKE at {price}")
+                        with self._ticks_lock:
+                            self._history.append((price, spiked))
+                    if not self._stop_evt.is_set():
+                        self.log("tick stream closed — reconnecting…")
+                except Exception as exc:
+                    engine.connected = False
+                    msg = str(exc).strip() or exc.__class__.__name__
+                    if not self._stop_evt.is_set() and msg != last_err:
+                        last_err = msg
+                        self.log("stream error: " + msg + " — reconnecting…")
+                finally:
+                    try:
+                        engine.adapter.shutdown()
+                    except Exception:
+                        pass
+                for _ in range(30):
                     if self._stop_evt.is_set():
                         break
-                    engine.on_tick(epoch, price)
-                    spiked = engine.detector.spike_count > last_spikes
-                    if spiked:
-                        last_spikes = engine.detector.spike_count
-                        self.log(f"SPIKE at {price}")
-                    with self._ticks_lock:
-                        self._history.append((price, spiked))
-            except Exception:
-                if not self._stop_evt.is_set():
-                    self.log("engine error: " + traceback.format_exc(limit=1).strip())
-            finally:
-                try:
-                    engine.adapter.shutdown()
-                except Exception:
-                    pass
-                if not self._stop_evt.is_set():
-                    Clock.schedule_once(
-                        lambda *_a, eng=engine: self.stop_agent() if self.engine is eng else None, 0
-                    )
+                    time.sleep(0.1)
 
         self.worker = threading.Thread(target=_run, daemon=True)
         self.worker.start()
@@ -747,11 +796,11 @@ class BoomCrashApp(App):
         self.dash.dial.ring.set_progress(0.0, COL_MUTED)
         self._update_phase_rail("standby")
         self.dash.signal.text = "standby"
-        self.dash.signal_reason.text = "Agent stopped."
+        self.dash.signal_reason.text = "EA bot stopped."
         self.dash.side_tag.text = "flat"
         self.dash.side_tag.color = COL_MUTED
         self.update_memory_labels()
-        self.log("agent stopped")
+        self.log("EA bot stopped")
 
     def clear_learned(self):
         key = self.cfg.symbol
@@ -762,7 +811,7 @@ class BoomCrashApp(App):
             if eng is not None and eng.spec.key == key:
                 eng.model.intervals = []
             self.update_memory_labels()
-            self.log("cleared learned intervals for " + key)
+            self.log("cleared learned model for " + key)
         except Exception as exc:
             self.log("could not clear learned data: " + str(exc))
 
@@ -803,7 +852,7 @@ class BoomCrashApp(App):
                     self.backtest.status.text = msg
                     self.backtest.status.color = COL_BOOM
                     self.update_memory_labels()
-                    self.log("backtest done")
+                    self.log("strategy test done")
 
                 Clock.schedule_once(_ok, 0)
             except Exception as exc:
@@ -813,7 +862,7 @@ class BoomCrashApp(App):
                     self.backtest.status.text = "backtest failed: " + err
                     self.backtest.status.color = COL_CRASH
                     self.backtest.run_btn.disabled = False
-                    self.log("backtest failed: " + err)
+                    self.log("strategy test failed: " + err)
 
                 Clock.schedule_once(_err, 0)
                 return
@@ -824,7 +873,7 @@ class BoomCrashApp(App):
     def _update_phase_rail(self, phase):
         for name, lbl in self.dash.phase_steps.items():
             active = name == phase
-            lbl.color = COL_AMBER if active else COL_MUTED
+            lbl.color = COL_PRIMARY if active else COL_MUTED
             lbl.text = ("● " if active else "○ ") + name
 
     def _update_sparks(self, force=False):
@@ -855,7 +904,7 @@ class BoomCrashApp(App):
                 prog = float(cd.get("progress", 0.0))
                 phase = str(cd.get("phase", "normal"))
                 self.dash.dial.set_value(surv)
-                self.dash.dial.ring.set_progress(prog, PHASE_COLOR.get(phase, COL_AMBER))
+                self.dash.dial.ring.set_progress(prog, PHASE_COLOR.get(phase, COL_PRIMARY))
                 self.dash.phase_pill.text = phase
                 self.dash.phase_pill.color = PHASE_COLOR.get(phase, COL_MUTED)
                 self._update_phase_rail(phase)
@@ -880,7 +929,7 @@ class BoomCrashApp(App):
                 self.tape.mean_int.set(str(round(float(cd.get("mean_interval", 0)))))
                 self.tape.samples.set(cd.get("model_samples", 0))
                 if phase in ("due", "overdue"):
-                    self.dash.dial.ring.set_progress(prog, PHASE_COLOR.get(phase, COL_AMBER))
+                    self.dash.dial.ring.set_progress(prog, PHASE_COLOR.get(phase, COL_PRIMARY))
                 self._update_sparks()
                 self.update_memory_labels()
             except Exception as exc:

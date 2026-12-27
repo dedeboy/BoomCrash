@@ -1,12 +1,12 @@
 {
-  "name": "BoomCrash — Spike Timing Desk",
+  "name": "BoomCrash EA — Trading Terminal",
   "short_name": "BoomCrash",
-  "description": "Tick counter, spike countdown and pre-spike strategy for Boom and Crash indices on real Deriv market data.",
+  "description": "BoomCrash EA: algorithmic spike-timing expert advisor for Boom and Crash synthetic indices on real Deriv market data.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#061517",
-  "theme_color": "#061517",
+  "background_color": "#070d18",
+  "theme_color": "#070d18",
   "orientation": "portrait",
   "categories": ["finance", "utilities"],
   "icons": [

@@ -38,6 +38,11 @@ class WSClient:
         raw = socket.create_connection((self.host, self.port), timeout=self.timeout)
         if self.secure:
             ctx = ssl.create_default_context()
+            try:
+                import certifi
+                ctx.load_verify_locations(cafile=certifi.where())
+            except Exception:
+                pass
             self._sock = ctx.wrap_socket(raw, server_hostname=self.host)
         else:
             self._sock = raw

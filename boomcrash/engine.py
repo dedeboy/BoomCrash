@@ -105,6 +105,20 @@ class Engine:
                 self._account_cache = {"error": str(exc)}
             self._account_ts = now
         acct = self._account_cache
+        try:
+            positions = [
+                {
+                    "ticket": p.ticket,
+                    "side": p.side,
+                    "lots": p.lots,
+                    "open_price": p.open_price,
+                }
+                for p in self.adapter.positions()
+            ]
+        except Exception as exc:
+            positions = []
+            acct = dict(acct) if isinstance(acct, dict) else {}
+            acct.setdefault("positions_error", str(exc))
         return EngineStatus(
             symbol=self.spec.key,
             kind=self.spec.kind,
@@ -114,27 +128,30 @@ class Engine:
             signal=dict(self._last_signal),
             risk=self.risk.to_dict(),
             account=acct,
-            positions=[
-                {
-                    "ticket": p.ticket,
-                    "side": p.side,
-                    "lots": p.lots,
-                    "open_price": p.open_price,
-                }
-                for p in self.adapter.positions()
-            ],
+            positions=positions,
             spikes_seen=self.spikes_seen,
             uptime_ticks=self.ticks_seen,
             last_price=self.last_price,
         )
 
+    def _blocked(self, side: str, why: str) -> None:
+        self._last_signal = {
+            "phase": self.strategy.phase.value,
+            "action": "blocked",
+            "side": side,
+            "reason": why,
+        }
+
     def _execute(self, side: str, action: Action, reason: str, price: float, epoch: float) -> None:
         if action == Action.CLOSE_ALL:
             if self.config.dry_run:
                 return
-            for res in self.adapter.close_all(self.spec.key):
-                if res.ok:
-                    self.risk.register_close(0.0)
+            try:
+                for res in self.adapter.close_all(self.spec.key):
+                    if res.ok:
+                        self.risk.register_close(0.0)
+            except Exception as exc:
+                self._blocked("flat", f"close error: {exc}")
             return
 
         if action == Action.HOLD or side == "flat":
@@ -149,42 +166,38 @@ class Engine:
                     epoch=epoch,
                 )
                 if not ok:
-                    self._last_signal = {
-                        "phase": self.strategy.phase.value,
-                        "action": "blocked",
-                        "side": side,
-                        "reason": why,
-                    }
+                    self._blocked(side, why)
                     return
                 self.risk.register_open(epoch)
                 return
-            open_pos = self.adapter.positions()
-            for p in open_pos:
-                if p.symbol == self.spec.key and p.side == side:
+            try:
+                open_pos = self.adapter.positions()
+                for p in open_pos:
+                    if p.symbol == self.spec.key and p.side == side:
+                        return
+                equity = float(self.adapter.account().get("equity", 0.0) or 0.0)
+                ok, why = self.risk.check_open(
+                    lots=self.config.lots,
+                    open_positions=sum(1 for p in open_pos if p.symbol == self.spec.key),
+                    equity=equity,
+                    epoch=epoch,
+                )
+                if not ok:
+                    self._blocked(side, why)
                     return
-            ok, why = self.risk.check_open(
-                lots=self.config.lots,
-                open_positions=sum(1 for p in open_pos if p.symbol == self.spec.key),
-                equity=float(self.adapter.account().get("equity", 0.0) or 0.0),
-                epoch=epoch,
-            )
-            if not ok:
-                self._last_signal = {
-                    "phase": self.strategy.phase.value,
-                    "action": "blocked",
-                    "side": side,
-                    "reason": why,
-                }
-                return
-            res = self.adapter.open(
-                self.spec.key,
-                side,
-                self.config.lots,
-                sl=self.config.stop_loss,
-                tp=self.config.take_profit,
-            )
-            if res.ok:
-                self.risk.register_open(epoch)
+                res = self.adapter.open(
+                    self.spec.key,
+                    side,
+                    self.config.lots,
+                    sl=self.config.stop_loss,
+                    tp=self.config.take_profit,
+                )
+                if res.ok:
+                    self.risk.register_open(epoch)
+                else:
+                    self._blocked(side, res.message or "order rejected")
+            except Exception as exc:
+                self._blocked(side, f"order error: {exc}")
 
     def on_tick(self, epoch: float, price: float) -> EngineStatus:
         from .ticks import Tick

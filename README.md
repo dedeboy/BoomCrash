@@ -4,22 +4,21 @@ Counts ticks on Boom and Crash synthetic indices, estimates **how many ticks are
 likely left before the next spike**, closes the drift trade just before the
 expected spike and opens in the spike direction.
 
-## What’s new in v1.1.1
+## What’s new in v1.2.0
 
-* **Redesigned interface** across every client: a seismograph-style spike dial,
-  strategy phase rail (`drift → armed → spike → cool`), live tick tape,
-  real-data backtest screen, and grouped setup panels (PWA, desktop, Android/iOS).
-* **Fixed live interval learning** in the web app — each detected spike now
-  feeds the interval model correctly.
-* **Fixed Deriv stream shutdown** across desktop/CLI/server, so Stop and server
-  shutdown close the live tick socket immediately.
-* **Fixed backtest interval double-counting**, dry-run order isolation, server
-  API token redaction, PWA subscribe-response resolution, MT5 bridge tick
-  de-duplication, and the MQL5 EA compile issues.
-* **Fixed Android startup crash** in the Kivy UI (`make_label` received a duplicate
-  `valign` argument during dashboard construction), plus a startup smoke test.
-* **Release pipeline hardened** with current GitHub Actions runtimes, an Intel
-  macOS runner, and a PWA/DOM regression test.
+* **Professional EA-bot terminal redesign** across the PWA, desktop (Windows/macOS/Linux)
+  and Android/iOS apps: new robot/EA logo and launcher icon, slate-navy terminal palette,
+  blue/cyan accents, EA terminology (Terminal, Market tape, Strategy tester, EA setup,
+  Risk manager) and a cleaner instrument layout.
+* **Stable Android signing key** via a local `p4a` recipe: future APKs share one
+  certificate so they update in place. Because v1.1.x used ephemeral CI debug keys,
+  uninstall the old APK once before installing v1.2.0.
+* **Agent reliability:** broker/order and position errors are contained instead of
+  stopping the engine; the phone app now auto-reconnects the Deriv tick stream with
+  backoff; Android TLS loads the bundled `certifi` CA store.
+* **Fixes carried from v1.1.1:** Android Kivy startup crash (`make_label` duplicate
+  `valign`), causal backtests, PWA live interval learning, stream shutdown, server
+  token redaction and MT5 tick de-duplication.
 
 **Real market data only. No paper trading, no simulator.** Every tick comes from
 Deriv (live WebSocket + `ticks_history`) or from your MT5 account through the
@@ -84,7 +83,7 @@ screens, real-data backtests. Download from the GitHub **Releases** page:
   `sudo ./install-linux.sh` (adds the app-menu entry).
 
 First run on every platform: **SETUP** panel → paste Deriv API token →
-**SAVE SETTINGS** → **START AGENT**.
+**SAVE EA SETTINGS** → **START EA BOT**.
 
 ---
 

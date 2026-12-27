@@ -464,6 +464,53 @@ class TestRegressionFixes(unittest.TestCase):
         self.assertNotIn("tok-secret", payload)
         self.assertNotIn("bridge-secret", payload)
 
+    def test_order_and_status_errors_are_contained(self):
+        from boomcrash.adapters.base import Adapter, OrderResult
+        from boomcrash.engine import Engine, EngineConfig
+        from boomcrash.strategy import Action
+
+        class BrokenAdapter(Adapter):
+            name = "broken"
+
+            def connect(self):
+                return True
+
+            def account(self):
+                return {"equity": 1000.0}
+
+            def ticks(self, symbol):
+                return iter(())
+
+            def open(self, *args, **kwargs):
+                raise RuntimeError("broker rejected order")
+
+            def close(self, ticket):
+                raise RuntimeError("broker rejected close")
+
+            def positions(self):
+                raise RuntimeError("positions unavailable")
+
+        eng = Engine(symbol="BOOM1000", adapter=BrokenAdapter(), config=EngineConfig(dry_run=False, lots=0.1))
+        eng.connect()
+        eng._execute("buy", Action.OPEN_SPIKE, "test", 100.0, 1.0)
+        self.assertEqual(eng._last_signal["action"], "blocked")
+        self.assertIn("order error", eng._last_signal["reason"])
+        st = eng.status()
+        self.assertEqual(st.positions, [])
+        self.assertIn("positions_error", st.account)
+
+    def test_deriv_order_failure_returns_result(self):
+        from boomcrash.adapters.deriv import DerivAdapter
+        adapter = DerivAdapter("BOOM1000", token="tok")
+
+        def fail(*args, **kwargs):
+            raise RuntimeError("market closed")
+
+        adapter._call = fail
+        res = adapter.open("BOOM1000", "buy", 0.1)
+        self.assertFalse(res.ok)
+        self.assertIn("market closed", res.message)
+
     def test_kivy_startup_builds(self):
         import subprocess
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

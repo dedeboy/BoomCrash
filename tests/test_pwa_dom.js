@@ -109,7 +109,7 @@ vm.runInThisContext(appCode, { filename: 'app.js' });
   const saved = JSON.parse(localStorage.getItem('bc_config'));
   assert.strictEqual(saved.lots, 0.25);
   assert.strictEqual(saved.strategy.armPNext25, 1);
-  assert.strictEqual(elements.get('toast').textContent, 'Settings saved');
+  assert.strictEqual(elements.get('toast').textContent, 'EA settings saved');
 
   // tabs switch views
   await navButtons[3].click();
@@ -129,7 +129,7 @@ vm.runInThisContext(appCode, { filename: 'app.js' });
   global.DerivClient = FakeClient;
   global.BC = BC;
   await elements.get('btnStart').click();
-  assert.strictEqual(elements.get('connText').textContent, 'live');
+  assert.strictEqual(elements.get('connText').textContent, 'EA live');
   // find the client instance via logging? recreate reference impossible; hook FakeClient.last
   assert.ok(FakeClient.last, 'client created');
   const client = FakeClient.last;

@@ -4,7 +4,7 @@ __pycache__/
 .buildozer/
 app/bin/
 app/_lib/
-data/
+/data/
 config/memory.json
 dist/
 dist-assets/

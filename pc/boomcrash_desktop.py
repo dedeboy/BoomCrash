@@ -35,23 +35,23 @@ from boomcrash.memory import Memory
 from boomcrash.symbols import all_symbols, resolve
 from boomcrash.ticks import Tick
 
-INK = "#061517"
-INK_2 = "#0a2225"
-PANEL = "#0e2c30"
-PANEL_2 = "#103439"
-WELL = "#051214"
-LINE = "#1d4246"
-LINE_SOFT = "#153236"
-TEXT = "#eef6f2"
-MUTED = "#93ada7"
-AMBER = "#f4b94f"
-AMBER_HI = "#f7c768"
-AQUA = "#5dd9c8"
-BOOM = "#42d99c"
-CRASH = "#ff7180"
-WARN = "#f4b94f"
+INK = "#070d18"
+INK_2 = "#0b1526"
+PANEL = "#0f1d33"
+PANEL_2 = "#13233d"
+WELL = "#060b14"
+LINE = "#1d3354"
+LINE_SOFT = "#162844"
+TEXT = "#e9f1ff"
+MUTED = "#8499b8"
+AMBER = "#3b82f6"
+AMBER_HI = "#60a5fa"
+AQUA = "#22d3ee"
+BOOM = "#22c55e"
+CRASH = "#ef4444"
+WARN = "#f59e0b"
 
-PHASE_COLOR = {"warmup": MUTED, "normal": AQUA, "due": AMBER, "overdue": CRASH}
+PHASE_COLOR = {"warmup": MUTED, "normal": AQUA, "due": WARN, "overdue": CRASH}
 FONT = "Segoe UI"
 MONO = "Consolas"
 
@@ -61,7 +61,7 @@ STEP_NAMES = ("drift", "armed", "spike", "cool")
 class App(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
-        self.title("BoomCrash — spike timing desk")
+        self.title("BoomCrash EA — algorithmic trading terminal")
         self.configure(bg=INK)
         self.geometry("1180x820")
         self.minsize(980, 680)
@@ -104,9 +104,9 @@ class App(tk.Tk):
         style.configure("TButton", background=PANEL_2, foreground=TEXT, bordercolor=LINE,
                         lightcolor=PANEL_2, darkcolor=PANEL_2, font=(FONT, 10, "bold"), padding=(12, 8))
         style.map("TButton", background=[("active", LINE)], foreground=[("active", TEXT)])
-        style.configure("Start.TButton", background=AMBER, foreground="#211603",
+        style.configure("Start.TButton", background=AMBER, foreground="#f8fbff",
                         bordercolor=AMBER, lightcolor=AMBER_HI, darkcolor="#d99a37")
-        style.map("Start.TButton", background=[("active", AMBER_HI)], foreground=[("active", "#211603")])
+        style.map("Start.TButton", background=[("active", AMBER_HI)], foreground=[("active", "#f8fbff")])
         style.configure("Stop.TButton", background="", foreground=CRASH,
                         bordercolor="#5b3038", lightcolor=INK_2, darkcolor=INK_2)
         style.map("Stop.TButton", background=[("active", "#24181c")])
@@ -155,13 +155,17 @@ class App(tk.Tk):
         brand.pack(side="left")
         mark = tk.Canvas(brand, width=42, height=42, bg=INK, highlightthickness=0)
         mark.pack(side="left", padx=(0, 10))
-        mark.create_oval(2, 2, 40, 40, fill=AMBER, outline=AMBER)
-        mark.create_line(10, 23, 16, 23, 20, 12, 25, 31, 29, 20, 32, 23, 34, 23,
-                         fill="#241606", width=3, smooth=False, capstyle="round")
+        mark.create_polygon(21, 2, 38, 11, 38, 31, 21, 40, 4, 31, 4, 11,
+                            fill=PANEL, outline=AMBER, width=2)
+        mark.create_rectangle(13, 15, 29, 28, outline=AQUA, width=2)
+        mark.create_line(21, 15, 21, 10, fill=BOOM, width=2)
+        mark.create_oval(18, 7, 24, 13, fill=BOOM, outline=BOOM)
+        mark.create_oval(16, 19, 18, 22, fill=AQUA, outline=AQUA)
+        mark.create_oval(24, 19, 26, 22, fill=AQUA, outline=AQUA)
         title_box = tk.Frame(brand, bg=INK)
         title_box.pack(side="left")
-        tk.Label(title_box, text="BoomCrash", bg=INK, fg=TEXT, font=(FONT, 16, "bold")).pack(anchor="w")
-        tk.Label(title_box, text="spike timing desk", bg=INK, fg=MUTED, font=(FONT, 9)).pack(anchor="w")
+        tk.Label(title_box, text="BoomCrash EA", bg=INK, fg=TEXT, font=(FONT, 16, "bold")).pack(anchor="w")
+        tk.Label(title_box, text="algorithmic trading terminal", bg=INK, fg=MUTED, font=(FONT, 9)).pack(anchor="w")
 
         self.conn_lbl = tk.Label(header, text="● offline", bg=INK, fg=MUTED, font=(FONT, 10, "bold"))
         self.conn_lbl.pack(side="right")
@@ -177,17 +181,17 @@ class App(tk.Tk):
         self._build_backtest_tab()
         self._build_setup_tab()
 
-        self._log("Ready. Configure your account in Setup, then press Start agent.", "info")
+        self._log("Ready. Configure your broker and EA settings in EA setup, then press Start EA bot.", "info")
         self._apply_symbol_labels()
 
     def _build_dashboard_tab(self) -> None:
         page = tk.Frame(self.notebook, bg=INK)
-        self.notebook.add(page, text="Dashboard")
+        self.notebook.add(page, text="Terminal")
 
         left = tk.Frame(page, bg=INK)
         left.pack(side="left", fill="y", padx=(4, 10), pady=8)
 
-        dial_card = self._card(left, "Spike countdown", "live Deriv ticks")
+        dial_card = self._card(left, "EA countdown", "live Deriv feed")
         dial_card.pack(fill="x")
         self.ring = tk.Canvas(dial_card, width=330, height=330, bg=INK_2, highlightthickness=0)
         self.ring.pack(padx=10, pady=(4, 2))
@@ -223,7 +227,7 @@ class App(tk.Tk):
 
         signal_card = tk.Frame(right, bg=PANEL, highlightbackground=LINE_SOFT, highlightthickness=1)
         signal_card.pack(fill="x", padx=4, pady=(10, 4))
-        tk.Label(signal_card, text="Signal", bg=PANEL, fg=MUTED, font=(FONT, 8)).pack(
+        tk.Label(signal_card, text="EA signal", bg=PANEL, fg=MUTED, font=(FONT, 8)).pack(
             anchor="w", padx=13, pady=(10, 0)
         )
         self.signal_var = tk.StringVar(value="standby")
@@ -238,13 +242,13 @@ class App(tk.Tk):
 
         btns = tk.Frame(right, bg=INK)
         btns.pack(fill="x", padx=4, pady=(6, 4))
-        self.start_btn = ttk.Button(btns, text="Start agent", style="Start.TButton", command=self.start_agent)
+        self.start_btn = ttk.Button(btns, text="Start EA bot", style="Start.TButton", command=self.start_agent)
         self.start_btn.pack(side="left", expand=True, fill="x", padx=(0, 5), ipady=4)
-        self.stop_btn = ttk.Button(btns, text="Stop agent", style="Stop.TButton",
+        self.stop_btn = ttk.Button(btns, text="Stop EA bot", style="Stop.TButton",
                                    command=self.stop_agent, state="disabled")
         self.stop_btn.pack(side="left", expand=True, fill="x", padx=(5, 0), ipady=4)
 
-        log_card = self._card(right, "Activity", "local journal")
+        log_card = self._card(right, "Bot log", "session events")
         log_card.pack(fill="both", expand=True, padx=4, pady=(10, 0))
         self.log_text = tk.Text(log_card, bg=WELL, fg=MUTED, font=(MONO, 9), relief="flat",
                                 highlightthickness=0, wrap="word", height=10, padx=10, pady=8,
@@ -258,7 +262,7 @@ class App(tk.Tk):
     def _build_tape_tab(self) -> None:
         page = tk.Frame(self.notebook, bg=INK)
         self.notebook.add(page, text="Tape")
-        card = self._card(page, "Live tape", "last 260 ticks")
+        card = self._card(page, "Market tape", "last 260 ticks")
         card.pack(fill="both", expand=True, padx=4, pady=8)
         tk.Label(card, text="Real Deriv ticks with detected spikes marked.", bg=INK_2, fg=MUTED,
                  font=(FONT, 9)).pack(anchor="w", padx=16, pady=(8, 0))
@@ -281,8 +285,8 @@ class App(tk.Tk):
 
     def _build_backtest_tab(self) -> None:
         page = tk.Frame(self.notebook, bg=INK)
-        self.notebook.add(page, text="Backtest")
-        card = self._card(page, "Backtest on real ticks", "Deriv ticks history")
+        self.notebook.add(page, text="Tester")
+        card = self._card(page, "Strategy tester", "real tick data")
         card.pack(fill="x", padx=4, pady=8)
         tk.Label(card, text="Replay real Deriv tick history through the same spike model and pre-spike strategy.",
                  bg=INK_2, fg=MUTED, font=(FONT, 9)).pack(anchor="w", padx=16, pady=(8, 4))
@@ -297,7 +301,7 @@ class App(tk.Tk):
         combo = ttk.Combobox(row, textvariable=self.bt_count, state="readonly", width=14,
                              values=("500", "1000", "1500", "2000", "5000"), font=(FONT, 10))
         combo.pack(side="left")
-        self.test_btn = ttk.Button(row, text="Run on real data", style="Ghost.TButton", command=self.run_backtest)
+        self.test_btn = ttk.Button(row, text="Run strategy test", style="Ghost.TButton", command=self.run_backtest)
         self.test_btn.pack(side="left", padx=10, ipady=2)
 
         self.bt_status = tk.StringVar(value="Not run yet.")
@@ -328,7 +332,7 @@ class App(tk.Tk):
 
     def _build_setup_tab(self) -> None:
         page = tk.Frame(self.notebook, bg=INK)
-        self.notebook.add(page, text="Setup")
+        self.notebook.add(page, text="EA setup")
 
         outer = tk.Frame(page, bg=INK)
         outer.pack(fill="both", expand=True, padx=4, pady=8)
@@ -360,7 +364,7 @@ class App(tk.Tk):
             self.field_vars[key] = var
 
         # Market and account
-        market = self._card(inner, "Market and account", "live Deriv")
+        market = self._card(inner, "Broker & symbol", "Deriv live account")
         market.pack(fill="x", pady=(0, 10))
         body = tk.Frame(market, bg=INK_2)
         body.pack(fill="x", padx=8, pady=(6, 12))
@@ -380,7 +384,7 @@ class App(tk.Tk):
         make_field(body, "tp", "TAKE PROFIT (POINTS)", self.cfg.take_profit, row=6, col=0)
 
         # Strategy
-        strat = self._card(inner, "Spike strategy", "pre-spike cycle")
+        strat = self._card(inner, "EA entry engine", "pre-spike cycle")
         strat.pack(fill="x", pady=(0, 10))
         sbody = tk.Frame(strat, bg=INK_2)
         sbody.pack(fill="x", padx=8, pady=(6, 12))
@@ -394,7 +398,7 @@ class App(tk.Tk):
         make_field(sbody, "attempts", "MAX SPIKE ATTEMPTS", self.cfg.strategy.max_spike_attempts, row=4, col=1)
 
         # Risk
-        risk = self._card(inner, "Risk guardian", "hard limits")
+        risk = self._card(inner, "Risk manager", "hard limits")
         risk.pack(fill="x", pady=(0, 10))
         rbody = tk.Frame(risk, bg=INK_2)
         rbody.pack(fill="x", padx=8, pady=(6, 12))
@@ -407,12 +411,12 @@ class App(tk.Tk):
 
         actions = tk.Frame(inner, bg=INK)
         actions.pack(fill="x", pady=(0, 12))
-        ttk.Button(actions, text="Save settings", style="Start.TButton",
+        ttk.Button(actions, text="Save EA settings", style="Start.TButton",
                    command=self.save_settings).pack(side="left", expand=True, fill="x", padx=(0, 5), ipady=5)
-        ttk.Button(actions, text="Clear learned data", style="Ghost.TButton",
+        ttk.Button(actions, text="Clear learned model", style="Ghost.TButton",
                    command=self.clear_learned).pack(side="left", expand=True, fill="x", padx=(5, 0), ipady=5)
 
-        learned = self._card(inner, "Learned intervals", "local memory")
+        learned = self._card(inner, "Learned model", "adaptive memory")
         learned.pack(fill="x", pady=(0, 12))
         lrow = tk.Frame(learned, bg=INK_2)
         lrow.pack(fill="x", padx=12, pady=12)
@@ -486,14 +490,14 @@ class App(tk.Tk):
             cfg.risk.max_daily_loss = max(0.0, float(self.field_vars["maxloss"].get() or 200))
             cfg.risk.max_drawdown = max(0.0, float(self.field_vars["maxdd"].get() or 300))
         except ValueError:
-            messagebox.showwarning("BoomCrash", "Bad number in a field — nothing saved.")
+            messagebox.showwarning("BoomCrash EA", "Bad number in a field — nothing saved.")
             return False
         try:
             cfg.save(os.path.join(ROOT, "config", "boomcrash.json"))
         except Exception:
             pass
         self._apply_symbol_labels()
-        self.log("Settings saved.", "action")
+        self.log("EA settings saved.", "action")
         return True
 
     def clear_learned(self) -> None:
@@ -504,7 +508,7 @@ class App(tk.Tk):
             if eng is not None and eng.spec.key == self.cfg.symbol:
                 eng.model.intervals = []
             self._update_memory_labels()
-            self.log(f"Cleared learned intervals for {self.cfg.symbol}.", "action")
+            self.log(f"Cleared learned model for {self.cfg.symbol}.", "action")
         except Exception as exc:
             self.log("Could not clear learned data: " + str(exc), "error")
 
@@ -517,7 +521,7 @@ class App(tk.Tk):
         try:
             spec = resolve(self.cfg.symbol)
         except KeyError as exc:
-            messagebox.showerror("BoomCrash", str(exc))
+            messagebox.showerror("BoomCrash EA", str(exc))
             return
         self.spec = spec
         self._stop.clear()
@@ -539,7 +543,7 @@ class App(tk.Tk):
         self.stop_btn.configure(state="normal")
         self.conn_lbl.configure(text="● connecting", fg=WARN)
         self._set_signal("connecting…", "Waiting for the first real Deriv tick.", "flat")
-        self.log(f"Starting on {spec.key} — real Deriv ticks.", "action")
+        self.log(f"Starting EA on {spec.key} — real Deriv ticks.", "action")
 
         def _run() -> None:
             last_spikes = 0
@@ -592,11 +596,11 @@ class App(tk.Tk):
         self.start_btn.configure(state="normal")
         self.stop_btn.configure(state="disabled")
         self.conn_lbl.configure(text="● offline", fg=MUTED)
-        self._set_signal("standby", "Agent stopped.", "flat")
+        self._set_signal("standby", "EA bot stopped.", "flat")
         self.phase_lbl.configure(text="standby", fg=MUTED)
         self._draw_ring(0.0, MUTED)
         self._update_phase_rail("standby")
-        self.log("Agent stopped.", "info")
+        self.log("EA bot stopped.", "info")
 
     def run_backtest(self) -> None:
         if not self.save_settings():
@@ -642,13 +646,13 @@ class App(tk.Tk):
         self.signal_var.set(text)
         self.signal_reason_var.set(reason)
         color = BOOM if side == "buy" else CRASH if side == "sell" else MUTED
-        bg = "#103a30" if side == "buy" else "#3a1c22" if side == "sell" else PANEL_2
+        bg = "#123324" if side == "buy" else "#361a1f" if side == "sell" else PANEL_2
         self.side_lbl.configure(text=side, fg=color, bg=bg)
 
     def _update_phase_rail(self, phase: str) -> None:
         for name, lbl in self.phase_steps.items():
             if name == phase:
-                lbl.configure(fg=AMBER, bg="#2a2416")
+                lbl.configure(fg=AMBER, bg="#162a4a")
             else:
                 lbl.configure(fg=MUTED, bg=WELL)
 
@@ -656,14 +660,14 @@ class App(tk.Tk):
         c = self.ring
         c.delete("all")
         cx, cy, r = 165, 160, 122
-        c.create_oval(cx - r, cy - r, cx + r, cy + r, outline="#17383c", width=12)
+        c.create_oval(cx - r, cy - r, cx + r, cy + r, outline="#162844", width=12)
         for i in range(12):
             ang = math.radians(i * 30)
             x0 = cx + (r + 18) * math.cos(ang)
             y0 = cy + (r + 18) * math.sin(ang)
             x1 = cx + (r + 25) * math.cos(ang)
             y1 = cy + (r + 25) * math.sin(ang)
-            c.create_line(x0, y0, x1, y1, fill="#2c555a", width=2)
+            c.create_line(x0, y0, x1, y1, fill="#2a4f7a", width=2)
         sweep = max(0.0, min(1.0, progress)) * 359.9
         if sweep > 0.2:
             c.create_arc(cx - r, cy - r, cx + r, cy + r, start=90, extent=-sweep,
@@ -683,7 +687,7 @@ class App(tk.Tk):
         if len(rows) < 2:
             for i in range(5):
                 y = pad_t + (i / 4) * (h - pad_t - pad_b)
-                c.create_line(pad_l, y, w - pad_r, y, fill="#0d292c")
+                c.create_line(pad_l, y, w - pad_r, y, fill="#0d1d33")
             c.create_text(w / 2, h / 2, text="waiting for real Deriv ticks…", fill=MUTED, font=(FONT, 11))
             return
         prices = [r[1] for r in rows]
@@ -698,7 +702,7 @@ class App(tk.Tk):
 
         for i in range(5):
             y = pad_t + (i / 4) * (h - pad_t - pad_b)
-            c.create_line(pad_l, y, w - pad_r, y, fill="#0d292c")
+            c.create_line(pad_l, y, w - pad_r, y, fill="#0d1d33")
             val = hi - (i / 4) * span
             c.create_text(pad_l - 8, y, text=f"{val:.3f}", anchor="e", fill=MUTED, font=(FONT, 8))
 
@@ -706,7 +710,7 @@ class App(tk.Tk):
         for i, row in enumerate(rows):
             pts.extend((px(i), py(row[1])))
         area = pts + [px(len(rows) - 1), h - pad_b, pad_l, h - pad_b]
-        c.create_polygon(*area, fill="#0b2a2b", outline="")
+        c.create_polygon(*area, fill="#0b1d33", outline="")
         c.create_line(*pts, fill=AQUA, width=2, smooth=False)
 
         active_spec = self.engine.spec if self.engine is not None else self.spec

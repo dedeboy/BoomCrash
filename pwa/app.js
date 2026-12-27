@@ -18,7 +18,7 @@ const state = {
   ticks: [],
   spikes: [],
   account: null,
-  lastSignal: { phase: "standby", action: "hold", side: "flat", reason: "Pick a symbol in Setup, then start the agent." },
+  lastSignal: { phase: "standby", action: "hold", side: "flat", reason: "Select a symbol in EA setup, then start the EA bot." },
   config: loadConfig(),
 };
 
@@ -27,7 +27,7 @@ const ACTION_LABEL = {
   open_drift: "Ride drift",
   open_spike: "Open spike entry",
   close_all: "Close position",
-  blocked: "Blocked by risk guardian",
+  blocked: "Blocked by risk manager",
 };
 
 function loadConfig() {
@@ -431,12 +431,12 @@ async function startAgent() {
 
   $("btnStart").disabled = true;
   $("btnStop").disabled = false;
-  $("btnStart").textContent = "Connecting…";
+  $("btnStart").textContent = "Connecting EA…";
   setConn(false, "connecting");
   updateSymbolLabels(spec);
   renderLive();
   drawChart();
-  logMsg(`Connecting to Deriv for ${spec.label}…`);
+  logMsg(`Connecting EA to Deriv for ${spec.label}…`);
 
   try {
     await client.connect();
@@ -465,10 +465,10 @@ async function startAgent() {
     }
     state.running = true;
     state.connecting = false;
-    $("btnStart").textContent = "Start agent";
+    $("btnStart").textContent = "Start EA bot";
     $("btnStop").disabled = false;
-    setConn(true, "live");
-    logMsg(`Agent running on ${spec.key} — real Deriv ticks.`, "action");
+    setConn(true, "EA live");
+    logMsg(`EA bot running on ${spec.key} — real Deriv ticks.`, "action");
   } catch (e) {
     if (state.client !== client) return;
     state.running = false;
@@ -477,7 +477,7 @@ async function startAgent() {
     state.client = null;
     $("btnStart").disabled = false;
     $("btnStop").disabled = true;
-    $("btnStart").textContent = "Start agent";
+    $("btnStart").textContent = "Start EA bot";
     setConn(false, "offline");
     setPhasePill("standby");
     logMsg("Failed to connect: " + (e && e.message ? e.message : e), "error");
@@ -494,13 +494,13 @@ function stopAgent() {
   }
   $("btnStart").disabled = false;
   $("btnStop").disabled = true;
-  $("btnStart").textContent = "Start agent";
+  $("btnStart").textContent = "Start EA bot";
   setConn(false, "offline");
-  state.lastSignal = { phase: "standby", action: "hold", side: "flat", reason: "Agent stopped." };
+  state.lastSignal = { phase: "standby", action: "hold", side: "flat", reason: "EA bot stopped." };
   setPhasePill("standby");
   updatePhaseRail(null);
   setSideTag("flat");
-  logMsg("Agent stopped.");
+  logMsg("EA bot stopped.");
   renderLive();
 }
 
@@ -580,8 +580,8 @@ function saveSetup() {
       updateSymbolLabels(state.spec);
     } catch {}
   }
-  logMsg("Settings saved.");
-  toast("Settings saved");
+  logMsg("EA settings saved.");
+  toast("EA settings saved");
   renderLive();
 }
 
@@ -618,13 +618,13 @@ async function runBacktest() {
       if (ints.length) saveMemory(spec.key, loadMemory(spec.key).concat(ints));
     }
     status.className = "status-line ok";
-    status.textContent = `Done — ${res.spikes} spikes, ${res.trades} trades, P/L ${res.totalPnl}.`;
-    logMsg(`Backtest done: ${res.spikes} spikes, ${res.trades} trades, P/L ${res.totalPnl}.`, "action");
+    status.textContent = `Test complete — ${res.spikes} spikes, ${res.trades} trades, P/L ${res.totalPnl}.`;
+    logMsg(`Strategy test done: ${res.spikes} spikes, ${res.trades} trades, P/L ${res.totalPnl}.`, "action");
   } catch (e) {
     const msg = e && e.message ? e.message : String(e);
     status.className = "status-line err";
-    status.textContent = "Backtest failed: " + msg;
-    logMsg("Backtest failed: " + msg, "error");
+    status.textContent = "Strategy test failed: " + msg;
+    logMsg("Strategy test failed: " + msg, "error");
   } finally {
     if (client) client.close();
     btn.disabled = false;
@@ -647,8 +647,8 @@ function init() {
     const key = (state.running || state.connecting) && state.spec ? state.spec.key : state.config.symbol;
     saveMemory(key, []);
     if (state.model && state.spec && state.spec.key === key) state.model.intervals = [];
-    logMsg("Cleared learned intervals for " + key + ".");
-    toast("Learned data cleared");
+    logMsg("Cleared learned model for " + key + ".");
+    toast("Learned model cleared");
     renderLive();
   });
   renderLive();

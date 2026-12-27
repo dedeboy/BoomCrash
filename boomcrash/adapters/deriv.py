@@ -91,8 +91,11 @@ class DerivAdapter(Adapter):
         if self._account_info is None:
             if self._ws is None:
                 return {"adapter": self.name, "authorized": False, "symbol": self.spec.key}
-            data = self._call({"authorize": self.token})
-            self._account_info = data.get("authorize", {})
+            try:
+                data = self._call({"authorize": self.token})
+                self._account_info = data.get("authorize", {})
+            except Exception as exc:
+                return {"adapter": self.name, "authorized": False, "error": str(exc), "symbol": self.spec.key}
         acct = self._account_info
         return {
             "adapter": self.name,
@@ -187,23 +190,26 @@ class DerivAdapter(Adapter):
         spec = resolve(symbol)
         contract = "CALL" if side == "buy" else "PUT"
         amount = round(max(lots, self.lot_size), 2)
-        proposal = self._call(
-            {
-                "proposal": 1,
-                "amount": amount,
-                "basis": "stake",
-                "contract_type": contract,
-                "currency": self.currency,
-                "symbol": spec.deriv_code,
-                "duration": self.contract_duration,
-                "duration_unit": "t",
-            }
-        )
-        pid = proposal.get("proposal", {}).get("id")
-        if not pid:
-            return OrderResult(ok=False, message="no proposal id")
-        buy = self._call({"buy": pid, "price": proposal["proposal"]["ask_price"]})
-        data = buy.get("buy", {})
+        try:
+            proposal = self._call(
+                {
+                    "proposal": 1,
+                    "amount": amount,
+                    "basis": "stake",
+                    "contract_type": contract,
+                    "currency": self.currency,
+                    "symbol": spec.deriv_code,
+                    "duration": self.contract_duration,
+                    "duration_unit": "t",
+                }
+            )
+            pid = proposal.get("proposal", {}).get("id")
+            if not pid:
+                return OrderResult(ok=False, message="no proposal id")
+            buy = self._call({"buy": pid, "price": proposal["proposal"]["ask_price"]})
+            data = buy.get("buy", {})
+        except Exception as exc:
+            return OrderResult(ok=False, message=f"order rejected: {exc}")
         with self._lock:
             self._ticket += 1
             self._positions[self._ticket] = Position(

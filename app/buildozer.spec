@@ -1,15 +1,17 @@
 [app]
 
-title = BoomCrash
+title = BoomCrash EA
+icon.filename = %(source.dir)s/data/icon.png
+android.presplash_color = #070d18
 package.name = boomcrash
 package.domain = org.boomcrash
 source.dir = .
 source.include_exts = py,yaml,json,txt,pem,ttf,png,svg
 source.exclude_dirs = tests,bin,.buildozer,_lib/__pycache__
-version = 1.1.1
-android.numeric_version = 1010100
+version = 1.2.0
+android.numeric_version = 1020000
 
-requirements = python3,kivy,pyjnius,android
+requirements = python3,kivy,pyjnius,android,boomcrash_signing
 
 orientation = portrait
 fullscreen = 0
@@ -30,6 +32,8 @@ android.logcat_filters = *:S python:V
 # pinned: the 2026.x python-for-android pipeline breaks on Android-tagged
 # wheels for the app's python deps; v2024.01.21 is the last stable recipe set
 p4a.branch = v2024.01.21
+
+p4a.local_recipes = recipes
 
 log_level = 2
 warn_on_root = True
