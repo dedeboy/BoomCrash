@@ -19,9 +19,16 @@ class BoomCrashSigningRecipe(Recipe):
 
     def build_arch(self, arch):
         src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "debug.keystore")
-        target_dir = os.path.expanduser("~/.android")
-        os.makedirs(target_dir, exist_ok=True)
-        shutil.copyfile(src, os.path.join(target_dir, "debug.keystore"))
+        targets = [os.path.expanduser("~/.android")]
+        for extra in ("/home/user/.android", "/root/.android"):
+            if extra not in targets:
+                targets.append(extra)
+        for target_dir in targets:
+            try:
+                os.makedirs(target_dir, exist_ok=True)
+                shutil.copyfile(src, os.path.join(target_dir, "debug.keystore"))
+            except Exception:
+                pass
 
 
 recipe = BoomCrashSigningRecipe()

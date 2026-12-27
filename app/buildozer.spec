@@ -8,8 +8,8 @@ package.domain = org.boomcrash
 source.dir = .
 source.include_exts = py,yaml,json,txt,pem,ttf,png,svg
 source.exclude_dirs = tests,bin,.buildozer,_lib/__pycache__
-version = 1.2.0
-android.numeric_version = 1020000
+version = 1.2.1
+android.numeric_version = 1020100
 
 requirements = python3,kivy,pyjnius,android,boomcrash_signing
 
@@ -37,3 +37,23 @@ p4a.local_recipes = recipes
 
 log_level = 2
 warn_on_root = True
+
+# Fixed debug signing key (repo file) so APK updates install over earlier builds.
+# These options are injected into android { } by p4a's build.gradle template.
+[app:android.add_compile_options]
+} // end compileOptions
+signingConfigs {
+debug { // signing debug
+storeFile file("../../../../../../recipes/boomcrash_signing/debug.keystore")
+storeType "PKCS12"
+keyAlias "androiddebugkey"
+storePassword "android"
+keyPassword "android"
+} // end signing debug
+} // end signingConfigs
+buildTypes {
+debug { // debug buildType
+signingConfig signingConfigs.debug
+} // end debug buildType
+} // end buildTypes
+compileOptions { // reopen compileOptions

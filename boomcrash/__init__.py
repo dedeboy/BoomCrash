@@ -10,7 +10,7 @@ from .backtest import BacktestResult, run_backtest
 from .engine import Engine, EngineConfig
 from .config import AppConfig
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 
 __all__ = [
     "SymbolSpec",

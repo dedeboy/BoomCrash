@@ -4,15 +4,16 @@ Counts ticks on Boom and Crash synthetic indices, estimates **how many ticks are
 likely left before the next spike**, closes the drift trade just before the
 expected spike and opens in the spike direction.
 
-## What’s new in v1.2.0
+## What’s new in v1.2.1
 
 * **Professional EA-bot terminal redesign** across the PWA, desktop (Windows/macOS/Linux)
   and Android/iOS apps: new robot/EA logo and launcher icon, slate-navy terminal palette,
   blue/cyan accents, EA terminology (Terminal, Market tape, Strategy tester, EA setup,
   Risk manager) and a cleaner instrument layout.
-* **Stable Android signing key** via a local `p4a` recipe: future APKs share one
-  certificate so they update in place. Because v1.1.x used ephemeral CI debug keys,
-  uninstall the old APK once before installing v1.2.0.
+* **Stable Android signing key** configured in `buildozer.spec` (Gradle signing
+  config points at the repo debug keystore): all builds from v1.2.1 onward share
+  one certificate and update in place. Older v1.0–v1.2.0 APKs used ephemeral CI
+  debug keys, so uninstall the old app once before installing v1.2.1.
 * **Agent reliability:** broker/order and position errors are contained instead of
   stopping the engine; the phone app now auto-reconnects the Deriv tick stream with
   backoff; Android TLS loads the bundled `certifi` CA store.
