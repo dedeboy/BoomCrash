@@ -78,9 +78,9 @@ def card(w, radius=18, bg=COL_INK2, border=COL_LINE):
     return w
 
 
-def make_label(text, size=12, color=COL_TEXT, bold=False, halign="left", **kw):
+def make_label(text, size=12, color=COL_TEXT, bold=False, halign="left", valign="middle", **kw):
     lbl = Label(text=text, font_size=dp(size), color=color, bold=bold, halign=halign,
-                valign="middle", **kw)
+                valign=valign, **kw)
     lbl.bind(size=lambda inst, *_: setattr(inst, "text_size", inst.size))
     return lbl
 

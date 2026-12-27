@@ -4,7 +4,7 @@ Counts ticks on Boom and Crash synthetic indices, estimates **how many ticks are
 likely left before the next spike**, closes the drift trade just before the
 expected spike and opens in the spike direction.
 
-## What’s new in v1.1.0
+## What’s new in v1.1.1
 
 * **Redesigned interface** across every client: a seismograph-style spike dial,
   strategy phase rail (`drift → armed → spike → cool`), live tick tape,
@@ -16,6 +16,8 @@ expected spike and opens in the spike direction.
 * **Fixed backtest interval double-counting**, dry-run order isolation, server
   API token redaction, PWA subscribe-response resolution, MT5 bridge tick
   de-duplication, and the MQL5 EA compile issues.
+* **Fixed Android startup crash** in the Kivy UI (`make_label` received a duplicate
+  `valign` argument during dashboard construction), plus a startup smoke test.
 * **Release pipeline hardened** with current GitHub Actions runtimes, an Intel
   macOS runner, and a PWA/DOM regression test.
 

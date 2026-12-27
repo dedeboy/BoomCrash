@@ -464,6 +464,15 @@ class TestRegressionFixes(unittest.TestCase):
         self.assertNotIn("tok-secret", payload)
         self.assertNotIn("bridge-secret", payload)
 
+    def test_kivy_startup_builds(self):
+        import subprocess
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        proc = subprocess.run(
+            [sys.executable, os.path.join(root, "tests", "test_kivy_startup.py")],
+            cwd=root, capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
     def test_cli_rejects_whole_strategy_override(self):
         from boomcrash.cli import build_parser
         parser = build_parser()
