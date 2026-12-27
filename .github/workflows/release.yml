@@ -179,32 +179,26 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/cache@v4
         with:
-          python-version: "3.11"
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - name: Install build dependencies
+          path: ~/.buildozer
+          key: buildozer-docker-${{ runner.os }}-v1
+      - name: Stage engine into app/_lib
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential zlib1g-dev libffi-dev libssl-dev autoconf automake libtool libltdl-dev pkg-config zip unzip cmake gettext
-      - name: "Build debug APK (two-pass: bootstrap SDK, then build)"
+          rm -rf app/_lib
+          mkdir -p app/_lib
+          cp -r boomcrash config app/_lib/
+          find app/_lib -name '__pycache__' -type d -prune -exec rm -rf {} + || true
+      - name: "Build debug APK (kivy/buildozer docker image)"
         run: |
-          chmod +x build-apk.sh
-          ./build-apk.sh || true
-          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
-          SDKM="$SDK_ROOT/tools/bin/sdkmanager"
-          if [ -x "$SDKM" ]; then
-            yes | "$SDKM" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            yes | "$SDKM" --sdk_root="$SDK_ROOT" --channel=3 "build-tools;38.0.0rc2" || true
-            yes | "$SDKM" --sdk_root="$SDK_ROOT" --channel=3 "build-tools;34.0.0" || true
-            yes | "$SDKM" --sdk_root="$SDK_ROOT" "platforms;android-33" || true
-          fi
-          ./build-apk.sh
+          mkdir -p "$HOME/.buildozer"
+          docker run --rm \
+            -v "$HOME/.buildozer:/home/user/.buildozer" \
+            -v "$PWD/app:/home/user/hostcwd" \
+            kivy/buildozer:latest android debug
           mkdir -p apk-out
           cp app/bin/*.apk apk-out/ || true
+          ls -la apk-out
       - uses: actions/upload-artifact@v4
         with:
           name: boomcrash-apk
