@@ -8,13 +8,16 @@ expected spike and opens in the spike direction.
 Deriv (live WebSocket + `ticks_history`) or from your MT5 account through the
 bridge. Backtests replay real downloaded ticks.
 
-**Install and use — nothing else to run.** The phone apps contain the whole
-engine and connect to the market themselves:
+**Install and use — nothing else to run.** Every version is a **graphical app**
+with the same visual dashboard (countdown ring, charts, setup screens):
 
 | Deliverable | What | After install |
 |---|---|---|
-| `pwa/` | graphical phone app (ring countdown, charts, setup screens) | open the icon on iPhone/Android — standalone |
-| `app/` | Android APK (same features, native) | tap the icon — standalone |
+| `BoomCrash.exe` (release asset) | **Windows** desktop app | double-click — standalone |
+| `BoomCrash-macOS.dmg` (release asset) | **macOS** desktop app | drag to Applications — standalone |
+| `BoomCrash-linux-x86_64.tar.gz` (release asset) | **Linux** desktop app | `sudo ./install-linux.sh` — standalone |
+| `boomcrash-pwa.zip` / `pwa/` | **iOS + Android** web app | Add to Home Screen — standalone |
+| `app/` + APK (release asset) | **Android** native app | tap the icon — standalone |
 | `ios/` | native iOS project files (optional) | TestFlight/AltStore install |
 | `boomcrash` CLI | terminal version | optional, for servers/power users |
 | `bridge/mt5_bridge.py` | real MT5 account adapter | only if you trade via MT5 |
@@ -47,6 +50,24 @@ To install the web app you can host the `pwa/` folder anywhere (GitHub Pages
 works) or run `boomcrash serve` once from a PC — after "Add to Home Screen" the
 app keeps working on its own (the engine runs in the phone; only the market
 data connection is live).
+
+---
+
+## Desktop apps (Windows, macOS, Linux)
+
+All three are the **same graphical app** — countdown ring, live panel, setup
+screens, real-data backtests. Download from the GitHub **Releases** page:
+
+* **Windows** — `BoomCrash.exe`, double-click, done. Or
+  `BoomCrash-windows-portable.zip` + `install.bat` for Desktop/Start-menu
+  shortcuts (`packaging/windows/README.md`).
+* **macOS** — `BoomCrash-macOS.dmg`, drag BoomCrash into Applications
+  (`packaging/macos/README.md`).
+* **Linux** — `BoomCrash-linux-x86_64.tar.gz`, then
+  `sudo ./install-linux.sh` (adds the app-menu entry).
+
+First run on every platform: **SETUP** panel → paste Deriv API token →
+**SAVE SETTINGS** → **START AGENT**.
 
 ---
 

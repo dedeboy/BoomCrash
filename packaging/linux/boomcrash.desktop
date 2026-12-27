@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=BoomCrash
+GenericName=Boom/Crash Spike Agent
+Comment=Spike-timing trading agent for Boom and Crash indices
+Exec=BoomCrash
+Terminal=false
+Categories=Office;Finance;
+Keywords=boom;crash;trading;spike;deriv;

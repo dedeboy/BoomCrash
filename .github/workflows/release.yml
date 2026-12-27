@@ -34,18 +34,116 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build BoomCrash.exe
+        shell: bash
         run: |
           python -m pip install --upgrade pip
           python -m pip install pyinstaller
           python -m PyInstaller packaging/windows/boomcrash.spec --noconfirm --clean
-          mkdir dist-assets
-          copy dist\BoomCrash.exe dist-assets\BoomCrash.exe
-          copy packaging\windows\run.bat dist-assets\run.bat
-          copy packaging\windows\README.md dist-assets\README-WINDOWS.md
+          mkdir -p dist-assets
+          cp dist/BoomCrash.exe dist-assets/BoomCrash.exe
+          cp packaging/windows/run.bat dist-assets/run.bat
+          cp packaging/windows/README.md dist-assets/README-WINDOWS.md
       - uses: actions/upload-artifact@v4
         with:
           name: boomcrash-windows
           path: dist-assets/*
+
+  macos-app:
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build BoomCrash.app + DMG
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller
+          python -m PyInstaller --noconfirm --clean --onefile --windowed \
+            --name BoomCrash \
+            --paths . \
+            --hidden-import boomcrash \
+            --hidden-import boomcrash.adapters \
+            --hidden-import boomcrash.adapters.base \
+            --hidden-import boomcrash.adapters.deriv \
+            --hidden-import boomcrash.adapters.mt5bridge \
+            --hidden-import boomcrash.wsclient \
+            --hidden-import boomcrash.engine \
+            --hidden-import boomcrash.strategy \
+            --hidden-import boomcrash.spike \
+            --hidden-import boomcrash.countdown \
+            --hidden-import boomcrash.backtest \
+            --hidden-import boomcrash.memory \
+            --hidden-import boomcrash.risk \
+            --hidden-import boomcrash.ticks \
+            --hidden-import boomcrash.symbols \
+            --hidden-import boomcrash.config \
+            --hidden-import boomcrash.cli \
+            pc/boomcrash_desktop.py
+          mkdir -p dist-assets
+          if [ -d dist/BoomCrash.app ]; then
+            hdiutil create -volname BoomCrash -srcfolder dist/BoomCrash.app -ov -format UDZO dist-assets/BoomCrash-macOS.dmg
+          fi
+          if [ -f dist/BoomCrash ]; then
+            tar -czf dist-assets/BoomCrash-macOS-unix.tar.gz -C dist BoomCrash
+          fi
+          ls -la dist-assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boomcrash-macos
+          path: dist-assets/*
+
+  linux-app:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tkinter
+        run: sudo apt-get update && sudo apt-get install -y python3-tk
+      - name: Build BoomCrash Linux binary
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller
+          python -m PyInstaller --noconfirm --clean --onefile --windowed \
+            --name BoomCrash \
+            --paths . \
+            --hidden-import boomcrash \
+            --hidden-import boomcrash.adapters \
+            --hidden-import boomcrash.adapters.base \
+            --hidden-import boomcrash.adapters.deriv \
+            --hidden-import boomcrash.adapters.mt5bridge \
+            --hidden-import boomcrash.wsclient \
+            --hidden-import boomcrash.engine \
+            --hidden-import boomcrash.strategy \
+            --hidden-import boomcrash.spike \
+            --hidden-import boomcrash.countdown \
+            --hidden-import boomcrash.backtest \
+            --hidden-import boomcrash.memory \
+            --hidden-import boomcrash.risk \
+            --hidden-import boomcrash.ticks \
+            --hidden-import boomcrash.symbols \
+            --hidden-import boomcrash.config \
+            --hidden-import boomcrash.cli \
+            pc/boomcrash_desktop.py
+          mkdir -p dist-assets/linux-root/usr/bin dist-assets/linux-root/usr/share/applications
+          cp dist/BoomCrash dist-assets/linux-root/usr/bin/BoomCrash
+          cp packaging/linux/boomcrash.desktop dist-assets/linux-root/usr/share/applications/
+          cp packaging/linux/install-linux.sh dist-assets/install-linux.sh
+          tar -czf dist-assets/BoomCrash-linux-x86_64.tar.gz -C dist-assets/linux-root .
+          ls -la dist-assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boomcrash-linux
+          path: |
+            dist-assets/BoomCrash-linux-x86_64.tar.gz
+            dist-assets/install-linux.sh
+            dist-assets/linux-root/usr/bin/BoomCrash
 
   windows-portable:
     needs: test
@@ -104,7 +202,7 @@ jobs:
           if-no-files-found: warn
 
   release:
-    needs: [test, windows-exe, windows-portable, pwa, apk]
+    needs: [test, windows-exe, macos-app, linux-app, windows-portable, pwa, apk]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
@@ -117,15 +215,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -e
           ls -la assets || true
-          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
-            --title "BoomCrash ${GITHUB_REF_NAME}" \
-            --notes "Boom / Crash spike-timing agent.
-
-- BoomCrash.exe — Windows desktop app (double-click, no Python needed)
-- BoomCrash-windows-portable.zip — portable source package (install.bat)
-- boomcrash-pwa.zip — phone web app (iOS/Android, Add to Home Screen)
-- *.apk — Android app
-
-Real market data only (Deriv / MT5). No simulation. Spike timing is statistical, not certain — demo first." \
-            assets/* || gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" assets/*
+          NOTES="BoomCrash v1 - graphical spike-timing agent for Boom/Crash. Windows .exe, macOS .dmg, Linux .tar.gz, Android APK, iOS/Android web app. Real market data only (Deriv / MT5). No simulation. Spike timing is statistical, not certain - demo first."
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --clobber assets/*
+          else
+            gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "BoomCrash ${GITHUB_REF_NAME}" --notes "${NOTES}" assets/*
+          fi
