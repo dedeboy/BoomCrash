@@ -9,7 +9,30 @@ from pathlib import Path
 from .risk import RiskConfig
 from .strategy import StrategyConfig
 
-DEFAULT_PATH = Path(os.environ.get("BOOMCRASH_CONFIG", "config/boomcrash.json"))
+def _default_path() -> Path:
+    env = os.environ.get("BOOMCRASH_CONFIG")
+    if env:
+        return Path(env)
+    candidates = [
+        Path.cwd() / "config" / "boomcrash.json",
+        Path(__file__).resolve().parent.parent / "config" / "boomcrash.json",
+    ]
+    import sys
+
+    for entry in sys.path:
+        if not entry:
+            continue
+        candidates.append(Path(entry) / "config" / "boomcrash.json")
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return candidate
+        except OSError:
+            continue
+    return candidates[0]
+
+
+DEFAULT_PATH = _default_path()
 
 
 @dataclass
@@ -30,6 +53,13 @@ class AppConfig:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+    def to_public_dict(self) -> dict:
+        data = asdict(self)
+        for key in ("deriv_api_token", "mt5_bridge_token"):
+            if data.get(key):
+                data[key] = "***"
+        return data
 
     @classmethod
     def load(cls, path: str | Path | None = None) -> "AppConfig":

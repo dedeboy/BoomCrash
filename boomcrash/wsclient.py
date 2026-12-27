@@ -162,12 +162,17 @@ class WSClient:
     def close(self) -> None:
         if self._sock is None:
             return
+        sock = self._sock
         try:
             self._send_frame(0x8, b"")
         except Exception:
             pass
         try:
-            self._sock.close()
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except Exception:
+                pass
+            sock.close()
         finally:
             self._sock = None
 

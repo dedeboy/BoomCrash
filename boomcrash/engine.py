@@ -39,6 +39,7 @@ class EngineStatus:
     positions: list[dict]
     spikes_seen: int
     uptime_ticks: int
+    last_price: float = 0.0
 
     def to_dict(self) -> dict:
         return {
@@ -53,6 +54,7 @@ class EngineStatus:
             "positions": self.positions,
             "spikes_seen": self.spikes_seen,
             "uptime_ticks": self.uptime_ticks,
+            "last_price": self.last_price,
         }
 
 
@@ -77,6 +79,7 @@ class Engine:
         self.ticks_seen = 0
         self.spikes_seen = 0
         self.connected = False
+        self.last_price = 0.0
         self._account_cache: dict = {}
         self._account_ts = 0.0
         self._last_signal = {"phase": "drift", "action": "hold", "side": "flat", "reason": "init"}
@@ -122,14 +125,12 @@ class Engine:
             ],
             spikes_seen=self.spikes_seen,
             uptime_ticks=self.ticks_seen,
+            last_price=self.last_price,
         )
 
     def _execute(self, side: str, action: Action, reason: str, price: float, epoch: float) -> None:
         if action == Action.CLOSE_ALL:
             if self.config.dry_run:
-                for p in self.adapter.positions():
-                    self.risk.register_close(0.0)
-                self.adapter.close_all(self.spec.key)
                 return
             for res in self.adapter.close_all(self.spec.key):
                 if res.ok:
@@ -140,6 +141,23 @@ class Engine:
             return
 
         if action in (Action.OPEN_DRIFT, Action.OPEN_SPIKE):
+            if self.config.dry_run:
+                ok, why = self.risk.check_open(
+                    lots=self.config.lots,
+                    open_positions=0,
+                    equity=0.0,
+                    epoch=epoch,
+                )
+                if not ok:
+                    self._last_signal = {
+                        "phase": self.strategy.phase.value,
+                        "action": "blocked",
+                        "side": side,
+                        "reason": why,
+                    }
+                    return
+                self.risk.register_open(epoch)
+                return
             open_pos = self.adapter.positions()
             for p in open_pos:
                 if p.symbol == self.spec.key and p.side == side:
@@ -158,9 +176,6 @@ class Engine:
                     "reason": why,
                 }
                 return
-            if self.config.dry_run:
-                self.risk.register_open(epoch)
-                return
             res = self.adapter.open(
                 self.spec.key,
                 side,
@@ -175,6 +190,7 @@ class Engine:
         from .ticks import Tick
 
         self.ticks_seen += 1
+        self.last_price = price
         interval = self.detector.ticks_since_spike + 1
         spiked = self.detector.update(Tick(epoch=epoch, price=price, index=self.ticks_seen))
         if spiked:
@@ -190,9 +206,17 @@ class Engine:
                 self.spikes_seen,
             )
             sig = self.strategy.on_spike(cd)
-            self._last_signal = sig.to_dict() | {"phase": sig.phase.value, "action": sig.action.value}
+            self._last_signal = {
+                "phase": sig.phase.value,
+                "action": sig.action.value,
+                "side": sig.side,
+                "reason": sig.reason,
+            }
             self._execute(sig.side, sig.action, sig.reason, price, epoch)
-            return self.status()
+            st = self.status()
+            if self.on_status is not None:
+                self.on_status(st)
+            return st
 
         cd = build_countdown(
             self.spec,

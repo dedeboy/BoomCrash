@@ -1,19 +1,26 @@
 {
-  "name": "Boom/Crash Spike Agent",
+  "name": "BoomCrash — Spike Timing Desk",
   "short_name": "BoomCrash",
-  "description": "Tick counter and spike countdown for Boom and Crash indices",
+  "description": "Tick counter, spike countdown and pre-spike strategy for Boom and Crash indices on real Deriv market data.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#070b16",
-  "theme_color": "#070b16",
+  "background_color": "#061517",
+  "theme_color": "#061517",
   "orientation": "portrait",
+  "categories": ["finance", "utilities"],
   "icons": [
     {
       "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }

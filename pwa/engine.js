@@ -365,15 +365,13 @@ function runBacktest(spec, ticks, options) {
     const spiked = detector.update(t[1]);
     if (spiked) {
       const interval = prevSpikeIndex ? i + 1 - prevSpikeIndex : 0;
-      if (interval > 0) {
-        intervals.push(interval);
-        model.addInterval(interval);
-      }
+      if (interval > 0) intervals.push(interval);
       events.push({ index: i + 1, interval });
       prevSpikeIndex = i + 1;
     }
   }
   const spikeAt = new Set(events.map((e) => e.index));
+  const eventByIndex = new Map(events.map((e) => [e.index, e]));
   const strategy = new PreSpikeStrategy(spec, opts.strategy);
   const lots = opts.lots || 0.1;
   const pointValue = opts.pointValue || 100;
@@ -383,6 +381,7 @@ function runBacktest(spec, ticks, options) {
   let peak = 0;
   let maxDd = 0;
   let lastSpike = 0;
+  let spikesSeen = 0;
   const closePos = (idx, price, reason) => {
     if (!pos) return;
     const sign = pos.side === "buy" ? 1 : -1;
@@ -396,6 +395,8 @@ function runBacktest(spec, ticks, options) {
   };
   for (const t of rows) {
     if (spikeAt.has(t.index)) {
+      const ev = eventByIndex.get(t.index);
+      if (ev && ev.interval > 0) model.addInterval(ev.interval);
       const spikeSide = spec.kind === "boom" ? "buy" : "sell";
       if (pos && pos.side !== spikeSide) closePos(t.index, t.price, "spike hit while in drift");
       else if (pos) closePos(t.index, t.price, "spike captured");
@@ -403,13 +404,14 @@ function runBacktest(spec, ticks, options) {
         /* interval already recorded above */
       }
       lastSpike = t.index;
+      spikesSeen += 1;
       strategy.onSpike();
       peak = Math.max(peak, equity);
       maxDd = Math.max(maxDd, peak - equity);
       continue;
     }
     const survived = t.index - lastSpike;
-    const cd = buildCountdown(spec, model, survived, t.index, events.length);
+    const cd = buildCountdown(spec, model, survived, t.index, spikesSeen);
     const sig = strategy.onCountdown(cd);
     if (sig.action === "close_all") closePos(t.index, t.price, sig.reason);
     else if (sig.action === "open_drift" && !pos) {

@@ -82,10 +82,11 @@ def run_backtest(
     model = IntervalModel(spec=spec)
     if memory is not None:
         model.add_intervals(memory.symbol_intervals(spec.key))
-    model.add_intervals(intervals)
 
     spike_at = {e.index for e in events}
+    event_by_index = {e.index: e for e in events}
     last_spike_index = 0
+    spikes_seen = 0
     tick_no = 0
     pos: TradeRecord | None = None
     trades: list[TradeRecord] = []
@@ -110,9 +111,11 @@ def run_backtest(
     for t in ticks:
         tick_no += 1
         if t.index in spike_at:
-            if last_spike_index:
-                model.add_interval(t.index - last_spike_index)
+            ev = event_by_index.get(t.index)
+            if ev is not None and ev.interval > 0:
+                model.add_interval(ev.interval)
             last_spike_index = t.index
+            spikes_seen += 1
             if pos is not None and pos.side != ("buy" if spec.spike_dir > 0 else "sell"):
                 close_pos(t.index, t.price, "spike hit while in drift")
             elif pos is not None:
@@ -122,7 +125,7 @@ def run_backtest(
                 model,
                 ticks_since_spike=0,
                 total_ticks=tick_no,
-                spike_count=sum(1 for e in events if e.index <= t.index),
+                spike_count=spikes_seen,
             )
             strat.on_spike(cd)
             curve.append(equity)
@@ -136,7 +139,7 @@ def run_backtest(
             model,
             ticks_since_spike=survived,
             total_ticks=tick_no,
-            spike_count=sum(1 for e in events if e.index <= t.index),
+            spike_count=spikes_seen,
         )
         sig = strat.on_countdown(cd)
 

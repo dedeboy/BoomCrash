@@ -204,6 +204,9 @@ def cmd_config(args: argparse.Namespace) -> int:
             if not hasattr(cfg, key):
                 print(f"unknown config key {key!r}", file=sys.stderr)
                 return 2
+            if key in ("strategy", "risk"):
+                print(f"use the strategy/risk fields directly, not {key!r}", file=sys.stderr)
+                return 2
             current = getattr(cfg, key)
             if isinstance(current, bool):
                 setattr(cfg, key, value.lower() in ("1", "true", "yes", "on"))

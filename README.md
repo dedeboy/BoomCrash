@@ -4,6 +4,21 @@ Counts ticks on Boom and Crash synthetic indices, estimates **how many ticks are
 likely left before the next spike**, closes the drift trade just before the
 expected spike and opens in the spike direction.
 
+## What’s new in v1.1.0
+
+* **Redesigned interface** across every client: a seismograph-style spike dial,
+  strategy phase rail (`drift → armed → spike → cool`), live tick tape,
+  real-data backtest screen, and grouped setup panels (PWA, desktop, Android/iOS).
+* **Fixed live interval learning** in the web app — each detected spike now
+  feeds the interval model correctly.
+* **Fixed Deriv stream shutdown** across desktop/CLI/server, so Stop and server
+  shutdown close the live tick socket immediately.
+* **Fixed backtest interval double-counting**, dry-run order isolation, server
+  API token redaction, PWA subscribe-response resolution, MT5 bridge tick
+  de-duplication, and the MQL5 EA compile issues.
+* **Release pipeline hardened** with current GitHub Actions runtimes, an Intel
+  macOS runner, and a PWA/DOM regression test.
+
 **Real market data only. No paper trading, no simulator.** Every tick comes from
 Deriv (live WebSocket + `ticks_history`) or from your MT5 account through the
 bridge. Backtests replay real downloaded ticks.

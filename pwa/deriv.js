@@ -15,18 +15,38 @@ class DerivClient {
       const url = "wss://ws.derivws.com/websockets/v3?app_id=" + this.appId;
       const ws = new WebSocket(url);
       this.ws = ws;
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try {
+          ws.close();
+        } catch {}
+        reject(new Error("deriv connection timed out"));
+      }, 15000);
+      const settle = (fn) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        fn();
+      };
       ws.onopen = () => {
         this.connected = true;
-        resolve();
+        settle(() => resolve());
       };
       ws.onerror = () => {
         this.connected = false;
-        reject(new Error("deriv connection failed"));
+        settle(() => reject(new Error("deriv connection failed")));
       };
       ws.onclose = () => {
         this.connected = false;
+        clearTimeout(timer);
         for (const [, p] of this.pending) p.reject(new Error("connection closed"));
         this.pending.clear();
+        if (!settled) {
+          settled = true;
+          reject(new Error("deriv connection closed"));
+        }
       };
       ws.onmessage = (ev) => {
         let msg;
@@ -35,17 +55,16 @@ class DerivClient {
         } catch {
           return;
         }
-        if (msg.echo_req && msg.echo_req.subscribe && msg.msg_type === "tick") {
-          const cb = this.streams.get(msg.tick && msg.tick.symbol);
-          if (cb) cb(msg.tick);
-          return;
-        }
         const rid = msg.req_id;
         if (rid && this.pending.has(rid)) {
           const p = this.pending.get(rid);
           this.pending.delete(rid);
           if (msg.error) p.reject(new Error(msg.error.message || "deriv error"));
           else p.resolve(msg);
+        }
+        if (msg.echo_req && msg.echo_req.subscribe && msg.msg_type === "tick" && msg.tick) {
+          const cb = this.streams.get(msg.tick.symbol);
+          if (cb) cb(msg.tick);
         }
       };
     });

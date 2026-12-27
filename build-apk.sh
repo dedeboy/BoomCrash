@@ -65,5 +65,5 @@ echo
 echo "==> done: $APK"
 echo "Install on your phone (allow 'unknown sources'), then:"
 echo "  1. pick a Boom/Crash symbol"
-echo "  2. choose adapter: sim (paper) / deriv / mt5"
+echo "  2. choose adapter: deriv / mt5 in config/boomcrash.json"
 echo "  3. START AGENT - watch the spike countdown"

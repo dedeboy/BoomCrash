@@ -366,5 +366,110 @@ class TestRealData(unittest.TestCase):
         self.assertGreater(res.ticks, 0)
 
 
+class TestRegressionFixes(unittest.TestCase):
+    def test_backtest_does_not_double_count_intervals(self):
+        spikes = (300, 700, 1300, 2100, 2500, 3100, 3900, 4300, 4900, 5700, 6100, 6700, 7500)
+        ticks = boom_ticks(8000, spikes_at=spikes)
+        spec = resolve("BOOM1000")
+        events, intervals = detect_intervals(spec, ticks)
+        self.assertEqual(len(intervals), 12)
+        res = run_backtest(spec, ticks)
+        self.assertAlmostEqual(res.mean_interval, sum(intervals) / len(intervals))
+        self.assertAlmostEqual(res.mean_interval, 600.0)
+
+    def test_dry_run_never_closes_real_positions(self):
+        from boomcrash.adapters.base import Adapter, OrderResult, Position
+        from boomcrash.engine import Engine, EngineConfig
+        from boomcrash.strategy import Action
+
+        class TrackingAdapter(Adapter):
+            name = "tracking"
+
+            def __init__(self):
+                self.closed = []
+                self.opened = []
+
+            def connect(self):
+                return True
+
+            def account(self):
+                return {"balance": 1.0, "equity": 1.0}
+
+            def ticks(self, symbol):
+                return iter(())
+
+            def open(self, symbol, side, lots, sl=0.0, tp=0.0):
+                self.opened.append(side)
+                return OrderResult(ok=True, ticket=1)
+
+            def close(self, ticket):
+                self.closed.append(ticket)
+                return OrderResult(ok=True, ticket=ticket)
+
+            def positions(self):
+                return [Position(ticket=7, symbol="BOOM1000", side="sell", lots=0.1, open_price=1.0, open_epoch=0.0)]
+
+        adapter = TrackingAdapter()
+        eng = Engine(symbol="BOOM1000", adapter=adapter, config=EngineConfig(dry_run=True))
+        eng._execute("flat", Action.CLOSE_ALL, "test", 100.0, 1.0)
+        eng._execute("buy", Action.OPEN_SPIKE, "test", 100.0, 1.0)
+        self.assertEqual(adapter.closed, [])
+        self.assertEqual(adapter.opened, [])
+        self.assertEqual(eng.risk.trades_today, 1)
+
+    def test_status_includes_last_price(self):
+        from boomcrash.adapters.base import Adapter, OrderResult, Position
+        from boomcrash.engine import Engine, EngineConfig
+
+        class Stub(Adapter):
+            name = "stub"
+
+            def connect(self):
+                return True
+
+            def account(self):
+                return {"equity": 1.0}
+
+            def ticks(self, symbol):
+                return iter(())
+
+            def open(self, *a, **k):
+                return OrderResult(ok=True)
+
+            def close(self, ticket):
+                return OrderResult(ok=True, ticket=ticket)
+
+            def positions(self):
+                return []
+
+        eng = Engine(symbol="BOOM1000", adapter=Stub(), config=EngineConfig(dry_run=True))
+        eng.on_tick(1.0, 1234.5)
+        self.assertAlmostEqual(eng.status().last_price, 1234.5)
+        self.assertAlmostEqual(eng.status().to_dict()["last_price"], 1234.5)
+
+    def test_public_config_redacts_tokens(self):
+        from boomcrash.config import AppConfig
+        cfg = AppConfig(deriv_api_token="secret-token", mt5_bridge_token="bridge-secret")
+        public = cfg.to_public_dict()
+        self.assertEqual(public["deriv_api_token"], "***")
+        self.assertEqual(public["mt5_bridge_token"], "***")
+        self.assertNotIn("secret-token", str(public))
+
+    def test_server_status_redacts_tokens(self):
+        import json
+        from boomcrash.config import AppConfig
+        from boomcrash.server import AppState
+        state = AppState(AppConfig(deriv_api_token="tok-secret", mt5_bridge_token="bridge-secret"))
+        payload = json.dumps(state.status())
+        self.assertNotIn("tok-secret", payload)
+        self.assertNotIn("bridge-secret", payload)
+
+    def test_cli_rejects_whole_strategy_override(self):
+        from boomcrash.cli import build_parser
+        parser = build_parser()
+        args = parser.parse_args(["config", "--set", "strategy=oops"])
+        self.assertEqual(args.func(args), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.request
 from typing import Iterator
@@ -49,11 +50,16 @@ class MT5BridgeAdapter(Adapter):
 
     def ticks(self, symbol: str) -> Iterator[tuple[float, float]]:
         spec = resolve(symbol)
+        last: tuple[float, float] | None = None
         while True:
             data = self._request("/tick", {"symbol": spec.deriv_code})
             if "price" not in data:
                 raise RuntimeError(f"bridge tick error: {data}")
-            yield float(data.get("epoch", 0.0)), float(data["price"])
+            row = (float(data.get("epoch", 0.0)), float(data["price"]))
+            if row != last:
+                last = row
+                yield row
+            time.sleep(0.2)
 
     def open(self, symbol: str, side: str, lots: float, sl: float = 0.0, tp: float = 0.0) -> OrderResult:
         spec = resolve(symbol)

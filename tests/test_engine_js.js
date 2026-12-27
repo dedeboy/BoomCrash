@@ -63,3 +63,62 @@ assert.ok(res.sampleTrades.some((t) => t.reason === "spike captured"), "captures
 assert.ok(!res.sampleTrades.some((t) => t.reason === "spike hit while in drift"), "no drift overrun");
 
 console.log("engine.js: all assertions passed");
+
+// --- Deriv client: subscribe response must resolve pending request AND feed ticks
+global.BC = BC;
+const { DerivClient } = require("../pwa/deriv.js");
+const OriginalWebSocket = global.WebSocket;
+let fakeWs = null;
+class FakeWebSocket {
+  constructor(url) {
+    this.url = url;
+    this.readyState = 0;
+    this.sent = [];
+    fakeWs = this;
+  }
+  send(data) {
+    this.sent.push(JSON.parse(data));
+  }
+  close() {
+    this.readyState = 3;
+    if (this.onclose) this.onclose();
+  }
+}
+global.WebSocket = FakeWebSocket;
+
+(async () => {
+  const client = new DerivClient("1089");
+  const connected = client.connect();
+  fakeWs.readyState = 1;
+  if (fakeWs.onopen) fakeWs.onopen();
+  await connected;
+
+  const seen = [];
+  const subscription = client.subscribeTicks("BOOM1000", (t) => seen.push(t));
+  const req = fakeWs.sent[fakeWs.sent.length - 1];
+  assert.strictEqual(req.ticks, "BOOM1000");
+  assert.strictEqual(req.subscribe, 1);
+
+  // Deriv replies to a tick subscription with a tick message carrying req_id
+  if (fakeWs.onmessage) {
+    fakeWs.onmessage({
+      data: JSON.stringify({
+        req_id: req.req_id,
+        msg_type: "tick",
+        echo_req: req,
+        tick: { symbol: "BOOM1000", quote: 8012.5, epoch: 1700000001 },
+      }),
+    });
+  }
+  await subscription;
+  assert.strictEqual(seen.length, 1, "tick callback should fire");
+  assert.strictEqual(seen[0].quote, 8012.5);
+  assert.strictEqual(client.pending.size, 0, "subscribe request should settle");
+  client.close();
+  global.WebSocket = OriginalWebSocket;
+  console.log("deriv.js: subscribe/stream assertions passed");
+})().catch((err) => {
+  global.WebSocket = OriginalWebSocket;
+  console.error(err);
+  process.exit(1);
+});

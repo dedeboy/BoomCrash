@@ -6,8 +6,8 @@ package.domain = org.boomcrash
 source.dir = .
 source.include_exts = py,yaml,json,txt,pem,ttf,png,svg
 source.exclude_dirs = tests,bin,.buildozer,_lib/__pycache__
-version = 1.0.0
-android.numeric_version = 1000000
+version = 1.1.0
+android.numeric_version = 1010000
 
 requirements = python3,kivy,pyjnius,android
 

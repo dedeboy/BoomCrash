@@ -40,6 +40,7 @@ class DerivAdapter(Adapter):
         self.currency = currency
         self.contract_duration = contract_duration
         self._ws: WSClient | None = None
+        self._tick_ws: WSClient | None = None
         self._req_id = 0
         self._lock = threading.Lock()
         self._positions: dict[int, Position] = {}
@@ -54,9 +55,16 @@ class DerivAdapter(Adapter):
     def connect(self) -> bool:
         ws = self._open_ws()
         info = None
-        if self.token:
-            data = self._call({"authorize": self.token}, ws=ws)
-            info = data.get("authorize", {})
+        try:
+            if self.token:
+                data = self._call({"authorize": self.token}, ws=ws)
+                info = data.get("authorize", {})
+        except Exception:
+            try:
+                ws.close()
+            except Exception:
+                pass
+            raise
         self._ws = ws
         self._account_info = info
         return True
@@ -157,6 +165,7 @@ class DerivAdapter(Adapter):
     def ticks(self, symbol: str) -> Iterator[tuple[float, float]]:
         spec = resolve(symbol)
         ws = self._open_ws()
+        self._tick_ws = ws
         req_id = 900000
         ws.send_json({"ticks": spec.deriv_code, "subscribe": 1, "req_id": req_id})
         try:
@@ -168,6 +177,8 @@ class DerivAdapter(Adapter):
                 elif msg.get("error"):
                     raise RuntimeError(msg["error"].get("message", "deriv tick error"))
         finally:
+            if self._tick_ws is ws:
+                self._tick_ws = None
             ws.close()
 
     def open(self, symbol: str, side: str, lots: float, sl: float = 0.0, tp: float = 0.0) -> OrderResult:
@@ -222,9 +233,14 @@ class DerivAdapter(Adapter):
         return list(self._positions.values())
 
     def shutdown(self) -> None:
-        if self._ws is not None:
-            self._ws.close()
-            self._ws = None
+        for attr in ("_tick_ws", "_ws"):
+            ws = getattr(self, attr)
+            setattr(self, attr, None)
+            if ws is not None:
+                try:
+                    ws.close()
+                except Exception:
+                    pass
         self._account_info = None
 
 

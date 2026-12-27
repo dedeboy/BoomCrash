@@ -11,7 +11,6 @@
 //+------------------------------------------------------------------+
 #property copyright "boom_crash"
 #property version   "1.00"
-#property strict
 
 #include <Trade\Trade.mqh>
 
@@ -57,6 +56,9 @@ int   g_attempts = 0;
 
 CTrade trade;
 
+int DayOfYear();
+string PhaseToString(Phase p);
+
 //+------------------------------------------------------------------+
 int OnInit()
   {
@@ -64,7 +66,7 @@ int OnInit()
    ArrayResize(g_intervals, 2000);
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetDeviationInPoints(20);
-   g_dayOfYear = TimeDayOfYear(TimeCurrent());
+   g_dayOfYear = DayOfYear();
    PrintFormat("BoomCrashAgent started on %s mode=%d", _Symbol, InpMode);
    return(INIT_SUCCEEDED);
   }
@@ -73,6 +75,14 @@ int OnInit()
 void OnDeinit(const int reason)
   {
    Comment("");
+  }
+
+//+------------------------------------------------------------------+
+int DayOfYear()
+  {
+   MqlDateTime dt;
+   TimeToStruct(TimeCurrent(), dt);
+   return dt.day_of_year;
   }
 
 //+------------------------------------------------------------------+
@@ -267,7 +277,7 @@ int CountOwnPositions()
   }
 
 //+------------------------------------------------------------------+
-bool HasSide(long side)
+bool HasSide(const long side)
   {
    for(int i = PositionsTotal() - 1; i >= 0; i--)
      {
@@ -297,10 +307,10 @@ void CloseAllOwn(const string reason)
   }
 
 //+------------------------------------------------------------------+
-void OpenSide(long side, const string reason)
+void OpenSide(const ENUM_ORDER_TYPE side, const string reason)
   {
    if(g_tradesToday >= InpMaxTradesDay) return;
-   if(HasSide(side)) return;
+   if(HasSide((long)side)) return;
    if(CountOwnPositions() > 0) CloseAllOwn("flip");
    double lots = InpLots;
    double price = (side == ORDER_TYPE_BUY)
@@ -357,7 +367,7 @@ string PhaseToString(Phase p)
 //+------------------------------------------------------------------+
 void OnTick()
   {
-   int day = TimeDayOfYear(TimeCurrent());
+   int day = DayOfYear();
    if(day != g_dayOfYear)
      {
       g_dayOfYear = day;

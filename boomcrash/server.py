@@ -34,7 +34,7 @@ CONTENT_TYPES = {
 class AppState:
     def __init__(self, cfg: AppConfig) -> None:
         self.cfg = cfg
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.engine: Engine | None = None
         self.thread: threading.Thread | None = None
         self.error: str = ""
@@ -44,6 +44,7 @@ class AppState:
         with self.lock:
             if self.engine is not None:
                 return self.status()
+            self.error = ""
             adapter = self._adapter(self.cfg.symbol)
             engine = Engine(
                 symbol=self.cfg.symbol,
@@ -56,7 +57,12 @@ class AppState:
                 try:
                     engine.run()
                 except Exception as exc:
-                    self.error = str(exc)
+                    with self.lock:
+                        self.error = str(exc)
+                finally:
+                    with self.lock:
+                        if self.engine is engine:
+                            self.engine = None
 
             self.engine = engine
             self.thread = threading.Thread(target=_run, daemon=True)
@@ -80,7 +86,7 @@ class AppState:
                 return {
                     "running": False,
                     "error": self.error,
-                    "config": self.cfg.to_dict(),
+                    "config": self.cfg.to_public_dict(),
                 }
             st = self.engine.status().to_dict()
             st["running"] = True
@@ -106,7 +112,7 @@ class AppState:
         result = run_backtest(
             symbol,
             ticks,
-            config=BacktestConfig(lots=float(payload.get("lots", 0.10))),
+            config=BacktestConfig(lots=float(payload.get("lots", 0.10)), strategy=self.cfg.strategy),
             memory=self.memory,
         )
         return result.to_dict()
@@ -177,7 +183,7 @@ def make_handler(state: AppState):
             elif path == "/api/memory":
                 self._send_json(state.memory.stats())
             elif path == "/api/config":
-                self._send_json(state.cfg.to_dict())
+                self._send_json(state.cfg.to_public_dict())
             elif path in ("/", "/index.html"):
                 self._send_file("index.html")
             else:
