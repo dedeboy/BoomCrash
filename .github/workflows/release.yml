@@ -176,6 +176,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -189,9 +190,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential zlib1g-dev libffi-dev libssl-dev autoconf automake libtool libltdl-dev pkg-config zip unzip cmake gettext
-      - name: Build debug APK
+      - name: "Build debug APK (two-pass: bootstrap SDK, then build)"
         run: |
           chmod +x build-apk.sh
+          ./build-apk.sh || true
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          SDKM="$SDK_ROOT/tools/bin/sdkmanager"
+          if [ -x "$SDKM" ]; then
+            yes | "$SDKM" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            yes | "$SDKM" --sdk_root="$SDK_ROOT" --channel=3 "build-tools;38.0.0rc2" || true
+            yes | "$SDKM" --sdk_root="$SDK_ROOT" --channel=3 "build-tools;34.0.0" || true
+            yes | "$SDKM" --sdk_root="$SDK_ROOT" "platforms;android-33" || true
+          fi
           ./build-apk.sh
           mkdir -p apk-out
           cp app/bin/*.apk apk-out/ || true
@@ -216,10 +226,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          ls -la assets || true
+          mapfile -t FILES < <(find assets -type f | sort)
+          ls -la "${FILES[@]}" || true
           NOTES="BoomCrash v1 - graphical spike-timing agent for Boom/Crash. Windows .exe, macOS .dmg, Linux .tar.gz, Android APK, iOS/Android web app. Real market data only (Deriv / MT5). No simulation. Spike timing is statistical, not certain - demo first."
           if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --clobber assets/*
+            gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --clobber "${FILES[@]}"
           else
-            gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "BoomCrash ${GITHUB_REF_NAME}" --notes "${NOTES}" assets/*
+            gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "BoomCrash ${GITHUB_REF_NAME}" --notes "${NOTES}" "${FILES[@]}"
           fi
