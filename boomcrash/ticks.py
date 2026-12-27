@@ -58,40 +58,97 @@ class TickBuffer:
         return [ts[i].price - ts[i - 1].price for i in range(1, len(ts))]
 
 
+def _read_text(path: Path) -> str:
+    raw = path.read_bytes()
+    for enc in ("utf-8-sig", "utf-16", "latin-1"):
+        try:
+            return raw.decode(enc)
+        except (UnicodeDecodeError, UnicodeError):
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
+def _norm_key(key: object) -> str:
+    return str(key).replace("\ufeff", "").strip().strip("<>").strip().lower().replace(" ", "_")
+
+
+def _parse_epoch(val: object) -> float | None:
+    if val is None:
+        return None
+    text = str(val).strip()
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    from datetime import datetime
+
+    for fmt in (
+        "%Y.%m.%d %H:%M:%S",
+        "%Y.%m.%d %H:%M:%S.%f",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M:%S.%f",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M:%S.%f",
+        "%Y-%m-%dT%H:%M:%SZ",
+        "%Y-%m-%dT%H:%M:%S.%fZ",
+        "%Y/%m/%d %H:%M:%S",
+    ):
+        try:
+            return datetime.strptime(text.rstrip("Z"), fmt).timestamp()
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_price(val: object) -> float | None:
+    if val is None:
+        return None
+    text = str(val).strip().replace(" ", "")
+    if not text or text.lower() in ("na", "n/a", "nan", "null", "-", "--"):
+        return None
+    if "," in text and "." in text and text.rfind(",") > text.rfind("."):
+        text = text.replace(".", "").replace(",", ".")
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
 def load_csv(path: str | Path) -> list[Tick]:
     p = Path(path)
     out: list[Tick] = []
-    with p.open(newline="") as fh:
-        sample = fh.read(4096)
-        fh.seek(0)
-        delim = "\t" if sample.count("\t") > sample.count(",") else ","
-        reader = csv.DictReader(fh, delimiter=delim)
-        for i, row in enumerate(reader):
-            norm = {k.strip().lower(): v for k, v in row.items() if k}
-            epoch = None
-            for key in ("epoch", "timestamp", "time", "date"):
+    text = _read_text(p)
+    sample = text[:4096]
+    counts = {d: sample.count(d) for d in ("\t", ";", ",")}
+    delim = max(counts, key=counts.get) if any(counts.values()) else ","
+    reader = csv.DictReader(text.splitlines(), delimiter=delim)
+    for i, row in enumerate(reader):
+        norm = {_norm_key(k): v for k, v in row.items() if _norm_key(k)}
+        epoch = None
+        combined = " ".join(
+            str(norm[k]).strip()
+            for k in ("date", "time")
+            if k in norm and norm[k] not in (None, "")
+        )
+        if combined:
+            epoch = _parse_epoch(combined)
+        if epoch is None:
+            for key in ("epoch", "datetime", "date_time", "timestamp", "time", "date", "ts", "unix"):
                 if key in norm and norm[key] not in (None, ""):
-                    val = norm[key]
-                    try:
-                        epoch = float(val)
-                    except ValueError:
-                        from datetime import datetime
-
-                        for fmt in ("%Y.%m.%d %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
-                            try:
-                                epoch = datetime.strptime(val, fmt).timestamp()
-                                break
-                            except ValueError:
-                                continue
+                    epoch = _parse_epoch(norm[key])
+                    if epoch is not None:
+                        break
+        price = None
+        for key in ("price", "quote", "last", "close", "bid", "ask"):
+            if key in norm and norm[key] not in (None, ""):
+                price = _parse_price(norm[key])
+                if price is not None:
                     break
-            price = None
-            for key in ("price", "last", "close", "bid", "ask"):
-                if key in norm and norm[key] not in (None, ""):
-                    price = float(norm[key])
-                    break
-            if price is None:
-                continue
-            out.append(Tick(epoch=epoch if epoch is not None else float(i), price=price, index=i + 1))
+        if price is None:
+            continue
+        out.append(Tick(epoch=epoch if epoch is not None else float(i), price=price, index=len(out) + 1))
     return out
 
 

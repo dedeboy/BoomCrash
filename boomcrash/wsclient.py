@@ -60,7 +60,8 @@ class WSClient:
         expect = base64.b64encode(
             __import__("hashlib").sha1((key + _GUID).encode()).digest()
         ).decode()
-        if f"sec-websocket-accept: {expect}".lower() not in head.lower().split(b"\r\n\r\n")[0].lower():
+        expect_header = f"sec-websocket-accept: {expect}".lower().encode()
+        if expect_header not in head.lower():
             raise WSError("handshake accept mismatch")
 
     def _read_until(self, marker: bytes) -> bytes:

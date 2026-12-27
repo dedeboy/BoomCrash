@@ -19,7 +19,10 @@ class DerivClient {
         this.connected = true;
         resolve();
       };
-      ws.onerror = (e) => reject(new Error("deriv connection failed"));
+      ws.onerror = () => {
+        this.connected = false;
+        reject(new Error("deriv connection failed"));
+      };
       ws.onclose = () => {
         this.connected = false;
         for (const [, p] of this.pending) p.reject(new Error("connection closed"));
@@ -63,16 +66,46 @@ class DerivClient {
   async history(symbolKey, count) {
     const spec = BC.resolveSymbol(symbolKey);
     const n = Math.max(1, Math.min(5000, count || 1000));
-    const msg = await this.send({
-      ticks_history: spec.derivCode,
-      count: n,
-      end: "latest",
-      style: "ticks",
-    });
-    const hist = msg.history || msg.ticks_history || {};
-    const prices = hist.prices || [];
-    const times = hist.times || [];
-    return prices.map((p, i) => [Number(times[i] || 0), Number(p)]);
+    const out = [];
+    const seen = new Set();
+    let end = "latest";
+    while (out.length < n) {
+      const need = n - out.length;
+      let msg;
+      try {
+        msg = await this.send({
+          ticks_history: spec.derivCode,
+          count: need,
+          end,
+          style: "ticks",
+        });
+      } catch (e) {
+        if (out.length) break;
+        throw e;
+      }
+      const hist = msg.history || msg.ticks_history || {};
+      const prices = hist.prices || [];
+      const times = hist.times || [];
+      if (!prices.length) break;
+      const batch = [];
+      for (let i = 0; i < prices.length; i++) {
+        const t = Number(times[i] ?? 0);
+        const p = Number(prices[i]);
+        if (!Number.isFinite(p)) continue;
+        const key = t + ":" + p;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        batch.push([t, p]);
+      }
+      if (!batch.length) break;
+      out.unshift(...batch);
+      const first = Number(times[0]);
+      if (!Number.isFinite(first) || first <= 0) break;
+      const nextEnd = String(Math.trunc(first) - 1);
+      if (nextEnd === String(end)) break;
+      end = nextEnd;
+    }
+    return out.slice(-n);
   }
   async subscribeTicks(symbolKey, onTick) {
     const spec = BC.resolveSymbol(symbolKey);

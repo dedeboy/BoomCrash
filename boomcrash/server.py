@@ -133,8 +133,14 @@ def make_handler(state: AppState):
             self.wfile.write(body)
 
         def _send_file(self, rel: str) -> None:
-            target = (PWA_DIR / rel).resolve()
-            if not str(target).startswith(str(PWA_DIR.resolve())) or not target.is_file():
+            root = PWA_DIR.resolve()
+            target = (root / rel).resolve()
+            try:
+                target.relative_to(root)
+            except ValueError:
+                self._send_json({"error": "not found"}, 404)
+                return
+            if not target.is_file():
                 self._send_json({"error": "not found"}, 404)
                 return
             body = target.read_bytes()

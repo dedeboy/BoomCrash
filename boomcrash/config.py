@@ -34,14 +34,20 @@ class AppConfig:
     @classmethod
     def load(cls, path: str | Path | None = None) -> "AppConfig":
         p = Path(path) if path else DEFAULT_PATH
-        data = {}
+        data: dict = {}
         if p.exists():
             try:
-                data = json.loads(p.read_text() or "{}")
-            except json.JSONDecodeError:
+                loaded = json.loads(p.read_text() or "{}")
+                if isinstance(loaded, dict):
+                    data = loaded
+            except (json.JSONDecodeError, OSError, UnicodeError):
                 data = {}
-        strat = StrategyConfig(**data.pop("strategy", {}))
-        risk = RiskConfig(**data.pop("risk", {}))
+        strat_data = data.pop("strategy", {}) if isinstance(data.get("strategy", {}), dict) else {}
+        risk_data = data.pop("risk", {}) if isinstance(data.get("risk", {}), dict) else {}
+        strat_known = set(StrategyConfig.__dataclass_fields__)
+        risk_known = set(RiskConfig.__dataclass_fields__)
+        strat = StrategyConfig(**{k: v for k, v in strat_data.items() if k in strat_known})
+        risk = RiskConfig(**{k: v for k, v in risk_data.items() if k in risk_known})
         known = {f for f in cls.__dataclass_fields__ if f not in ("strategy", "risk")}
         filtered = {k: v for k, v in data.items() if k in known}
         cfg = cls(strategy=strat, risk=risk, **filtered)

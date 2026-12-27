@@ -44,6 +44,7 @@ class DerivAdapter(Adapter):
         self._lock = threading.Lock()
         self._positions: dict[int, Position] = {}
         self._ticket = 1
+        self._account_info: dict | None = None
 
     def _open_ws(self) -> WSClient:
         ws = WSClient(WS_URL.format(app_id=self.app_id), timeout=30.0)
@@ -51,9 +52,13 @@ class DerivAdapter(Adapter):
         return ws
 
     def connect(self) -> bool:
-        self._ws = self._open_ws()
+        ws = self._open_ws()
+        info = None
         if self.token:
-            self._call({"authorize": self.token})
+            data = self._call({"authorize": self.token}, ws=ws)
+            info = data.get("authorize", {})
+        self._ws = ws
+        self._account_info = info
         return True
 
     def _call(self, payload: dict, ws: WSClient | None = None) -> dict:
@@ -75,8 +80,12 @@ class DerivAdapter(Adapter):
     def account(self) -> dict:
         if not self.token:
             return {"adapter": self.name, "authorized": False, "symbol": self.spec.key}
-        data = self._call({"authorize": self.token})
-        acct = data.get("authorize", {})
+        if self._account_info is None:
+            if self._ws is None:
+                return {"adapter": self.name, "authorized": False, "symbol": self.spec.key}
+            data = self._call({"authorize": self.token})
+            self._account_info = data.get("authorize", {})
+        acct = self._account_info
         return {
             "adapter": self.name,
             "authorized": True,
@@ -93,37 +102,54 @@ class DerivAdapter(Adapter):
         ws = self._open_ws()
         try:
             out: list[tuple[float, float]] = []
-            seen: set[float] = set()
+            seen: set[tuple[float, float]] = set()
             end_marker = end
             while len(out) < count:
                 need = count - len(out)
-                data = self._call(
-                    {
-                        "ticks_history": spec.deriv_code,
-                        "count": need,
-                        "end": end_marker,
-                        "style": "ticks",
-                    },
-                    ws=ws,
-                )
+                try:
+                    data = self._call(
+                        {
+                            "ticks_history": spec.deriv_code,
+                            "count": need,
+                            "end": end_marker,
+                            "style": "ticks",
+                        },
+                        ws=ws,
+                    )
+                except RuntimeError:
+                    if out:
+                        break
+                    raise
                 hist = data.get("history") or data.get("ticks_history", {})
-                prices = hist.get("prices", [])
-                times = hist.get("times", [])
+                if not isinstance(hist, dict):
+                    break
+                prices = hist.get("prices", []) or []
+                times = hist.get("times", []) or []
                 if not prices:
                     break
+                if not times:
+                    times = [0] * len(prices)
                 batch: list[tuple[float, float]] = []
                 for t, p in zip(times, prices):
-                    key = float(t)
-                    if key in seen:
+                    try:
+                        item = (float(t), float(p))
+                    except (TypeError, ValueError):
                         continue
-                    seen.add(key)
-                    batch.append((key, float(p)))
+                    if item in seen:
+                        continue
+                    seen.add(item)
+                    batch.append(item)
                 if not batch:
                     break
                 out = batch + out
-                end_marker = str(int(float(times[0])) - 1)
-                if len(prices) < need:
+                try:
+                    first_t = float(times[0])
+                except (TypeError, ValueError, IndexError):
                     break
+                next_end = str(int(first_t) - 1)
+                if next_end == str(end_marker) or first_t <= 0:
+                    break
+                end_marker = next_end
             return out[-count:]
         finally:
             ws.close()
@@ -199,6 +225,7 @@ class DerivAdapter(Adapter):
         if self._ws is not None:
             self._ws.close()
             self._ws = None
+        self._account_info = None
 
 
 def fetch_history(symbol: str, count: int = 5000, app_id: str | None = None) -> list[tuple[float, float]]:

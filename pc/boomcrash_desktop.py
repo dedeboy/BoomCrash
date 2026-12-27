@@ -9,6 +9,7 @@ Build (Windows):  pyinstaller packaging\\windows\\boomcrash.spec
 from __future__ import annotations
 
 import os
+import queue
 import sys
 import threading
 import traceback
@@ -33,18 +34,22 @@ from boomcrash.strategy import PreSpikeStrategy
 from boomcrash.symbols import all_symbols, resolve
 from boomcrash.ticks import Tick
 
-BG = "#070d1a"
-CARD = "#101b30"
-CARD2 = "#0c1628"
-LINE = "#1d2c4a"
-TEXT = "#eaf1ff"
-MUTED = "#7d92b8"
-ACCENT = "#35c2ff"
-BOOM = "#23d18b"
-CRASH = "#ff5d5d"
-WARN = "#ffb02e"
+BG = "#080d1a"
+BG_SOFT = "#0d1528"
+CARD = "#111b30"
+CARD2 = "#0b1426"
+LINE = "#223252"
+LINE_SOFT = "#1a2742"
+TEXT = "#eef4ff"
+MUTED = "#8798b8"
+ACCENT = "#38d6ff"
+ACCENT2 = "#8b7cff"
+BOOM = "#2ee6a6"
+CRASH = "#ff6b7a"
+WARN = "#ffb84d"
 
 PHASE_COLOR = {"warmup": MUTED, "normal": ACCENT, "due": WARN, "overdue": CRASH}
+FONT = "Segoe UI"
 
 
 class App(tk.Tk):
@@ -52,17 +57,21 @@ class App(tk.Tk):
         super().__init__()
         self.title("BoomCrash — Spike Timing Agent")
         self.configure(bg=BG)
-        self.geometry("1040x720")
-        self.minsize(900, 620)
+        self.geometry("1080x740")
+        self.minsize(920, 640)
         self.cfg = AppConfig.load(os.path.join(ROOT, "config", "boomcrash.json"))
         self.memory = Memory.load(os.path.join(ROOT, self.cfg.memory_path))
         self.engine = None
         self.worker = None
         self._stop = threading.Event()
         self.spec = None
+        self._ui_queue: queue.Queue = queue.Queue()
         self._build_style()
         self._build_ui()
-        self.after(600, self._refresh)
+        self.after(120, self._refresh)
+
+    def _post(self, fn) -> None:
+        self._ui_queue.put(fn)
 
     def _build_style(self) -> None:
         style = ttk.Style(self)
@@ -73,58 +82,81 @@ class App(tk.Tk):
         style.configure(".", background=BG, foreground=TEXT, fieldbackground=CARD2, bordercolor=LINE)
         style.configure("TFrame", background=BG)
         style.configure("Card.TFrame", background=CARD)
-        style.configure("TLabel", background=BG, foreground=TEXT, font=("Segoe UI", 10))
-        style.configure("Muted.TLabel", background=CARD, foreground=MUTED, font=("Segoe UI", 8))
-        style.configure("Card.TLabel", background=CARD, foreground=TEXT)
-        style.configure("Big.TLabel", background=CARD, foreground=TEXT, font=("Segoe UI", 22, "bold"))
-        style.configure("Title.TLabel", background=BG, foreground=TEXT, font=("Segoe UI", 14, "bold"))
-        style.configure("TButton", background=CARD, foreground=TEXT, bordercolor=LINE, font=("Segoe UI", 10, "bold"))
-        style.map("TButton", background=[("active", LINE)])
-        style.configure("Start.TButton", background=ACCENT, foreground="#04121c")
-        style.configure("Stop.TButton", background=CRASH, foreground="#ffffff")
-        style.configure("TEntry", insertcolor=TEXT)
-        style.configure("TCombobox", fieldbackground=CARD2, background=CARD2, foreground=TEXT)
+        style.configure("TLabel", background=BG, foreground=TEXT, font=(FONT, 10))
+        style.configure("Muted.TLabel", background=CARD, foreground=MUTED, font=(FONT, 8))
+        style.configure("Card.TLabel", background=CARD, foreground=TEXT, font=(FONT, 10))
+        style.configure("Big.TLabel", background=CARD, foreground=TEXT, font=(FONT, 22, "bold"))
+        style.configure("Title.TLabel", background=BG, foreground=TEXT, font=(FONT, 16, "bold"))
+        style.configure("Sub.TLabel", background=BG, foreground=MUTED, font=(FONT, 9))
+        style.configure("TButton", background=CARD, foreground=TEXT, bordercolor=LINE,
+                        lightcolor=CARD, darkcolor=CARD, font=(FONT, 10, "bold"), padding=(10, 8))
+        style.map("TButton", background=[("active", LINE)], foreground=[("active", TEXT)])
+        style.configure("Start.TButton", background=ACCENT, foreground="#04121c",
+                        bordercolor=ACCENT, lightcolor=ACCENT, darkcolor="#1f9fd0")
+        style.map("Start.TButton", background=[("active", "#6fe3ff")])
+        style.configure("Stop.TButton", background=CRASH, foreground="#1b0609",
+                        bordercolor=CRASH, lightcolor=CRASH, darkcolor="#c94b59")
+        style.map("Stop.TButton", background=[("active", "#ff8b98")])
+        style.configure("Test.TButton", background=CARD2, foreground=ACCENT,
+                        bordercolor=LINE, lightcolor=CARD2, darkcolor=CARD2)
+        style.map("Test.TButton", background=[("active", LINE)])
+        style.configure("TEntry", fieldbackground=CARD2, foreground=TEXT, insertcolor=ACCENT,
+                        bordercolor=LINE, lightcolor=LINE, darkcolor=LINE)
+        style.configure("TCombobox", fieldbackground=CARD2, background=CARD2, foreground=TEXT,
+                        arrowcolor=ACCENT, bordercolor=LINE, lightcolor=LINE, darkcolor=LINE)
+        style.map("TCombobox", fieldbackground=[("readonly", CARD2)], foreground=[("readonly", TEXT)])
 
     def _card(self, parent, title: str) -> tk.Frame:
         frame = tk.Frame(parent, bg=CARD, highlightbackground=LINE, highlightthickness=1)
-        tk.Label(frame, text=title.upper(), bg=CARD, fg=MUTED, font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=12, pady=(10, 0))
+        tk.Label(frame, text=title.upper(), bg=CARD, fg=ACCENT, font=(FONT, 8, "bold")).pack(
+            anchor="w", padx=14, pady=(12, 0)
+        )
         return frame
 
     def _build_ui(self) -> None:
         top = tk.Frame(self, bg=BG)
-        top.pack(fill="x", padx=16, pady=(14, 6))
-        tk.Label(top, text="BOOM/CRASH SPIKE AGENT", bg=BG, fg=TEXT, font=("Segoe UI", 15, "bold")).pack(side="left")
-        self.conn_lbl = tk.Label(top, text="● offline", bg=BG, fg=MUTED, font=("Segoe UI", 10, "bold"))
+        top.pack(fill="x", padx=18, pady=(16, 8))
+        brand = tk.Frame(top, bg=BG)
+        brand.pack(side="left")
+        tk.Label(brand, text="BOOM/CRASH", bg=BG, fg=TEXT, font=(FONT, 16, "bold")).pack(anchor="w")
+        tk.Label(brand, text="SPIKE TIMING AGENT", bg=BG, fg=ACCENT, font=(FONT, 8, "bold")).pack(anchor="w")
+        self.conn_lbl = tk.Label(top, text="● offline", bg=BG, fg=MUTED, font=(FONT, 10, "bold"))
         self.conn_lbl.pack(side="right")
-        self.sym_lbl = tk.Label(top, text="BOOM1000", bg=BG, fg=BOOM, font=("Segoe UI", 11, "bold"))
+        self.sym_lbl = tk.Label(top, text="BOOM1000", bg=BG, fg=BOOM, font=(FONT, 11, "bold"))
         self.sym_lbl.pack(side="right", padx=14)
 
         body = tk.Frame(self, bg=BG)
-        body.pack(fill="both", expand=True, padx=16, pady=6)
+        body.pack(fill="both", expand=True, padx=18, pady=6)
 
         left = tk.Frame(body, bg=BG)
         left.pack(side="left", fill="both", expand=True)
 
         ring_card = self._card(left, "Spike countdown")
-        ring_card.pack(fill="x", pady=(0, 10))
+        ring_card.pack(fill="x", pady=(0, 12))
         self.ring = tk.Canvas(ring_card, width=260, height=260, bg=CARD, highlightthickness=0)
-        self.ring.pack(pady=8)
-        self.ring_text = self.ring.create_text(130, 122, text="0", fill=TEXT, font=("Segoe UI", 34, "bold"))
-        self.ring_cap = self.ring.create_text(130, 158, text="TICKS SINCE SPIKE", fill=MUTED, font=("Segoe UI", 8, "bold"))
-        self.phase_lbl = tk.Label(ring_card, text="STANDBY", bg=CARD, fg=MUTED, font=("Segoe UI", 11, "bold"))
-        self.phase_lbl.pack(pady=(0, 12))
+        self.ring.pack(pady=10)
+        self.ring_text = self.ring.create_text(130, 120, text="0", fill=TEXT, font=(FONT, 36, "bold"))
+        self.ring_cap = self.ring.create_text(130, 160, text="TICKS SINCE SPIKE", fill=MUTED, font=(FONT, 8, "bold"))
+        self.phase_lbl = tk.Label(ring_card, text="STANDBY", bg=CARD, fg=MUTED, font=(FONT, 11, "bold"))
+        self.phase_lbl.pack(pady=(0, 14))
 
         grid = tk.Frame(left, bg=BG)
-        grid.pack(fill="x", pady=(0, 10))
+        grid.pack(fill="x", pady=(0, 12))
         self.stat_vars = {}
-        for i, key in enumerate(("EXPECTED TICKS LEFT", "P(SPIKE NEXT 25)", "P(SPIKE NEXT 50)", "SPIKES SEEN", "SIGNAL", "LAST PRICE")):
+        self.stat_labels = {}
+        stat_keys = ("EXPECTED TICKS LEFT", "P(SPIKE NEXT 25)", "P(SPIKE NEXT 50)",
+                     "SPIKES SEEN", "SIGNAL", "LAST PRICE")
+        stat_colors = (TEXT, ACCENT, ACCENT2, BOOM, WARN, TEXT)
+        for i, (key, color) in enumerate(zip(stat_keys, stat_colors)):
             card = self._card(grid, key)
-            card.grid(row=i // 2, column=i % 2, sticky="nsew", padx=4, pady=4)
+            card.grid(row=i // 3, column=i % 3, sticky="nsew", padx=5, pady=5)
             var = tk.StringVar(value="—")
-            tk.Label(card, textvariable=var, bg=CARD, fg=TEXT, font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=12, pady=(2, 12))
+            lbl = tk.Label(card, textvariable=var, bg=CARD, fg=color, font=(FONT, 14, "bold"))
+            lbl.pack(anchor="w", padx=14, pady=(4, 14))
             self.stat_vars[key] = var
-        grid.columnconfigure(0, weight=1)
-        grid.columnconfigure(1, weight=1)
+            self.stat_labels[key] = lbl
+        for c in range(3):
+            grid.columnconfigure(c, weight=1)
 
         btns = tk.Frame(left, bg=BG)
         btns.pack(fill="x")
@@ -132,32 +164,40 @@ class App(tk.Tk):
         self.start_btn.pack(side="left", expand=True, fill="x", padx=(0, 6))
         self.stop_btn = ttk.Button(btns, text="STOP", style="Stop.TButton", command=self.stop_agent, state="disabled")
         self.stop_btn.pack(side="left", expand=True, fill="x", padx=6)
-        self.test_btn = ttk.Button(btns, text="TEST ON REAL DATA", command=self.run_backtest)
+        self.test_btn = ttk.Button(btns, text="TEST ON REAL DATA", style="Test.TButton", command=self.run_backtest)
         self.test_btn.pack(side="left", expand=True, fill="x", padx=(6, 0))
-        self.result_lbl = tk.Label(left, text="Real Deriv data · no simulator · spike timing is statistical, not certain.", bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
-        self.result_lbl.pack(fill="x", pady=8)
-        self.log_lbl = tk.Label(left, text="Configure your account on the right, then press START.", bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left")
+        self.result_lbl = tk.Label(left, text="Real Deriv data · no simulator · spike timing is statistical, not certain.",
+                                   bg=BG, fg=MUTED, font=(FONT, 9), anchor="w", justify="left")
+        self.result_lbl.pack(fill="x", pady=(10, 4))
+        self.log_lbl = tk.Label(left, text="Configure your account on the right, then press START.",
+                                bg=BG, fg=MUTED, font=(FONT, 9), anchor="w", justify="left")
         self.log_lbl.pack(fill="x")
 
-        right = tk.Frame(body, bg=BG, width=330)
-        right.pack(side="right", fill="y", padx=(12, 0))
+        right = tk.Frame(body, bg=BG, width=350)
+        right.pack(side="right", fill="y", padx=(14, 0))
         form = self._card(right, "Setup")
         form.pack(fill="both", expand=True)
 
         self.fields = {}
 
         def add_field(key, label, value, show=None):
-            tk.Label(form, text=label.upper(), bg=CARD, fg=MUTED, font=("Segoe UI", 7, "bold")).pack(anchor="w", padx=12, pady=(8, 0))
-            entry = tk.Entry(form, bg=CARD2, fg=TEXT, insertbackground=TEXT, relief="flat", font=("Segoe UI", 10), show=show or "")
+            tk.Label(form, text=label.upper(), bg=CARD, fg=MUTED, font=(FONT, 7, "bold")).pack(
+                anchor="w", padx=14, pady=(8, 0)
+            )
+            entry = tk.Entry(form, bg=CARD2, fg=TEXT, insertbackground=ACCENT, relief="flat",
+                             highlightbackground=LINE, highlightcolor=ACCENT, highlightthickness=1,
+                             font=(FONT, 10), show=show or "")
             entry.insert(0, str(value))
-            entry.pack(fill="x", padx=12, pady=4, ipady=5)
+            entry.pack(fill="x", padx=14, pady=4, ipady=6)
             self.fields[key] = entry
 
-        tk.Label(form, text="SYMBOL", bg=CARD, fg=MUTED, font=("Segoe UI", 7, "bold")).pack(anchor="w", padx=12, pady=(10, 0))
+        tk.Label(form, text="SYMBOL", bg=CARD, fg=MUTED, font=(FONT, 7, "bold")).pack(
+            anchor="w", padx=14, pady=(10, 0)
+        )
         keys = [s.key for s in all_symbols()]
-        self.symbol_cb = ttk.Combobox(form, values=keys, state="readonly", font=("Segoe UI", 10))
+        self.symbol_cb = ttk.Combobox(form, values=keys, state="readonly", font=(FONT, 10))
         self.symbol_cb.set(self.cfg.symbol if self.cfg.symbol in keys else keys[0])
-        self.symbol_cb.pack(fill="x", padx=12, pady=4, ipady=5)
+        self.symbol_cb.pack(fill="x", padx=14, pady=4, ipady=5)
 
         add_field("token", "Deriv API token (read + trade)", self.cfg.deriv_api_token, show="*")
         add_field("lots", "Lots", self.cfg.lots)
@@ -173,13 +213,19 @@ class App(tk.Tk):
         add_field("maxloss", "Risk: max daily loss", self.cfg.risk.max_daily_loss)
 
         save_btn = ttk.Button(form, text="SAVE SETTINGS", command=self.save_settings)
-        save_btn.pack(fill="x", padx=12, pady=12, ipady=6)
+        save_btn.pack(fill="x", padx=14, pady=14, ipady=6)
 
     def log(self, msg: str) -> None:
         def _do() -> None:
             self.result_lbl.configure(text=msg)
 
-        self.after(0, _do)
+        try:
+            if threading.current_thread() is threading.main_thread():
+                self.after(0, _do)
+            else:
+                self._post(_do)
+        except RuntimeError:
+            self._post(_do)
 
     def save_settings(self) -> None:
         cfg = self.cfg
@@ -218,12 +264,13 @@ class App(tk.Tk):
         self._stop.clear()
         self.sym_lbl.configure(text=self.spec.key, fg=BOOM if self.spec.kind == "boom" else CRASH)
         adapter = DerivAdapter(symbol=self.spec.key, token=self.cfg.deriv_api_token, app_id=self.cfg.deriv_app_id or None)
-        self.engine = Engine(
+        engine = Engine(
             symbol=self.spec.key,
             adapter=adapter,
             config=EngineConfig(lots=self.cfg.lots, dry_run=False),
             memory=self.memory,
         )
+        self.engine = engine
         self.start_btn.configure(state="disabled")
         self.stop_btn.configure(state="normal")
         self.conn_lbl.configure(text="● connecting", fg=WARN)
@@ -231,20 +278,20 @@ class App(tk.Tk):
 
         def _run() -> None:
             try:
-                self.engine.connect()
+                engine.connect()
                 if self.cfg.deriv_api_token:
                     self.log("Authorized — live ticks and orders enabled.")
                 else:
                     self.log("No API token — live ticks only, orders disabled.")
-                for epoch, price in self.engine.adapter.ticks(self.cfg.symbol):
+                for epoch, price in engine.adapter.ticks(self.cfg.symbol):
                     if self._stop.is_set():
                         break
-                    self.engine.on_tick(epoch, price)
+                    engine.on_tick(epoch, price)
             except Exception:
                 self.log("Engine error: " + traceback.format_exc(limit=1))
             finally:
                 try:
-                    self.engine.adapter.shutdown()
+                    engine.adapter.shutdown()
                 except Exception:
                     pass
 
@@ -288,18 +335,29 @@ class App(tk.Tk):
             except Exception as exc:
                 self.log("Backtest failed: " + str(exc))
             finally:
-                self.after(0, lambda: self.test_btn.configure(state="normal"))
+                self._post(lambda: self.test_btn.configure(state="normal"))
 
         threading.Thread(target=_run, daemon=True).start()
 
     def _draw_ring(self, progress: float, color: str) -> None:
         self.ring.delete("arc")
-        self.ring.create_arc(35, 35, 225, 225, start=90, extent=-359.9, style="arc", width=13, outline="#1a2744", tags="arc")
+        self.ring.create_arc(35, 35, 225, 225, start=90, extent=-359.9, style="arc",
+                             width=13, outline="#1a2742", tags="arc")
         sweep = max(0.0, min(1.0, progress)) * 359.9
         if sweep > 0.2:
-            self.ring.create_arc(35, 35, 225, 225, start=90, extent=-sweep, style="arc", width=13, outline=color, tags="arc")
+            self.ring.create_arc(35, 35, 225, 225, start=90, extent=-sweep, style="arc",
+                                 width=13, outline=color, tags="arc")
 
     def _refresh(self) -> None:
+        while True:
+            try:
+                fn = self._ui_queue.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                fn()
+            except Exception:
+                pass
         eng = self.engine
         if eng is not None and self.spec is not None:
             try:
@@ -322,7 +380,7 @@ class App(tk.Tk):
                 pass
         else:
             self._draw_ring(0.0, ACCENT)
-        self.after(600, self._refresh)
+        self.after(500, self._refresh)
 
 
 def main() -> int:

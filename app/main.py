@@ -20,7 +20,7 @@ for p in (BASE, os.path.join(BASE, "_lib")):
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.window import Window
-from kivy.graphics import Color, Line, RoundedRectangle
+from kivy.graphics import Color, Line, Rectangle, RoundedRectangle
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
@@ -41,25 +41,33 @@ from boomcrash.spike import SpikeDetector
 from boomcrash.strategy import PreSpikeStrategy
 from boomcrash.symbols import all_symbols, resolve
 
-Window.clearcolor = (0.027, 0.051, 0.102, 1)
+Window.clearcolor = (0.031, 0.051, 0.102, 1)
 
-COL_BG = (0.027, 0.051, 0.102, 1)
-COL_CARD = (0.063, 0.106, 0.188, 1)
-COL_CARD2 = (0.047, 0.086, 0.157, 1)
-COL_LINE = (0.114, 0.173, 0.290, 1)
-COL_TEXT = (0.918, 0.945, 1, 1)
-COL_MUTED = (0.490, 0.573, 0.722, 1)
-COL_ACCENT = (0.208, 0.761, 1, 1)
-COL_BOOM = (0.137, 0.820, 0.545, 1)
-COL_CRASH = (1, 0.365, 0.365, 1)
-COL_WARN = (1, 0.690, 0.180, 1)
+COL_BG = (0.031, 0.051, 0.102, 1)
+COL_CARD = (0.067, 0.106, 0.188, 1)
+COL_CARD2 = (0.043, 0.078, 0.149, 1)
+COL_LINE = (0.133, 0.196, 0.322, 1)
+COL_TEXT = (0.933, 0.957, 1.0, 1)
+COL_MUTED = (0.529, 0.596, 0.722, 1)
+COL_ACCENT = (0.220, 0.839, 1.0, 1)
+COL_ACCENT2 = (0.545, 0.486, 1.0, 1)
+COL_BOOM = (0.180, 0.902, 0.651, 1)
+COL_CRASH = (1.0, 0.420, 0.478, 1)
+COL_WARN = (1.0, 0.722, 0.302, 1)
 
 
-def card(w):
+def card(w, radius=18):
+    def _update(*_):
+        w.bg.pos = w.pos
+        w.bg.size = w.size
+        w.border.rounded_rectangle = (w.x, w.y, w.width, w.height, dp(radius))
+
     with w.canvas.before:
         Color(*COL_CARD)
-        w.bg = RoundedRectangle(pos=w.pos, size=w.size, radius=[dp(18)])
-    w.bind(pos=lambda *_: setattr(w.bg, "pos", w.pos), size=lambda *_: setattr(w.bg, "size", w.size))
+        w.bg = RoundedRectangle(pos=w.pos, size=w.size, radius=[dp(radius)])
+        Color(*COL_LINE)
+        w.border = Line(rounded_rectangle=(w.x, w.y, w.width, w.height, dp(radius)), width=dp(1))
+    w.bind(pos=_update, size=_update)
     return w
 
 
@@ -68,15 +76,15 @@ class RingWidget(Widget):
         super().__init__(**kw)
         self.progress = 0.0
         with self.canvas:
-            Color(0.102, 0.153, 0.267, 1)
-            self.bg_ring = Line(width=dp(12), circle=(0, 0, 1, 0, 360))
+            Color(*COL_LINE)
+            self.bg_ring = Line(width=dp(14), circle=(0, 0, 1, 0, 360))
             self.fg_color = Color(*COL_ACCENT)
-            self.fg_ring = Line(width=dp(12), circle=(0, 0, 1, 0, 0))
+            self.fg_ring = Line(width=dp(14), circle=(0, 0, 1, 0, 0))
         self.bind(pos=self._redraw, size=self._redraw)
 
     def _redraw(self, *_):
         cx, cy = self.center
-        r = min(self.size) * 0.40
+        r = min(self.size) * 0.39
         self.bg_ring.circle = (cx, cy, r, 0, 360)
         sweep = max(0.0, min(1.0, self.progress)) * 359.9
         self.fg_ring.circle = (cx, cy, r, 0, sweep)
@@ -96,7 +104,7 @@ class SparkWidget(Widget):
         self.is_boom = True
         with self.canvas:
             Color(*COL_ACCENT)
-            self.line = Line(width=dp(2), points=[])
+            self.line = Line(width=dp(2.5), points=[])
         self.bind(pos=self._redraw, size=self._redraw)
 
     def feed(self, value, spiked=False):
@@ -132,7 +140,7 @@ class SparkWidget(Widget):
             pts.extend([x, y])
         with self.canvas:
             Color(*COL_ACCENT)
-            self.line = Line(width=dp(2), points=pts)
+            self.line = Line(width=dp(2.5), points=pts)
             for i in self.spike_idx:
                 x = x0 + pad + (i / (n - 1)) * (w - 2 * pad)
                 y = y0 + pad + ((vals[i] - lo) / span) * (h - 2 * pad)
@@ -141,11 +149,13 @@ class SparkWidget(Widget):
 
 
 class StatCard(BoxLayout):
-    def __init__(self, title, **kw):
-        super().__init__(orientation="vertical", size_hint_y=None, height=dp(86), padding=[dp(12), dp(8)], **kw)
+    def __init__(self, title, value_color=COL_TEXT, **kw):
+        super().__init__(orientation="vertical", size_hint_y=None, height=dp(92), padding=[dp(14), dp(10)], spacing=dp(2), **kw)
         card(self)
-        self.add_widget(Label(text=title, font_size=dp(11), color=COL_MUTED, size_hint_y=0.42, halign="left"))
-        self.value = Label(text="—", font_size=dp(22), bold=True, color=COL_TEXT, size_hint_y=0.58, halign="left")
+        title_lbl = Label(text=title, font_size=dp(10), color=COL_MUTED, size_hint_y=0.38, halign="left", valign="middle")
+        title_lbl.bind(size=lambda *_: setattr(title_lbl, "text_size", title_lbl.size))
+        self.add_widget(title_lbl)
+        self.value = Label(text="—", font_size=dp(23), bold=True, color=value_color, size_hint_y=0.62, halign="left", valign="middle")
         self.value.bind(size=lambda *_: setattr(self.value, "text_size", self.value.size))
         self.add_widget(self.value)
 
@@ -155,8 +165,10 @@ class StatCard(BoxLayout):
 
 class Field(BoxLayout):
     def __init__(self, title, value="", password=False, numeric=False, **kw):
-        super().__init__(orientation="vertical", size_hint_y=None, height=dp(78), **kw)
-        self.add_widget(Label(text=title.upper(), font_size=dp(10), color=COL_MUTED, size_hint_y=0.34, halign="left"))
+        super().__init__(orientation="vertical", size_hint_y=None, height=dp(82), spacing=dp(3), **kw)
+        lbl = Label(text=title.upper(), font_size=dp(10), color=COL_MUTED, size_hint_y=0.32, halign="left", valign="middle")
+        lbl.bind(size=lambda *_: setattr(lbl, "text_size", lbl.size))
+        self.add_widget(lbl)
         self.input = TextInput(
             text=str(value),
             multiline=False,
@@ -165,9 +177,9 @@ class Field(BoxLayout):
             background_color=COL_CARD2,
             foreground_color=COL_TEXT,
             cursor_color=COL_ACCENT,
-            padding=[dp(12), dp(10)],
+            padding=[dp(14), dp(11)],
             font_size=dp(15),
-            size_hint_y=0.66,
+            size_hint_y=0.68,
         )
         self.add_widget(self.input)
 
@@ -180,11 +192,13 @@ class DashboardScreen(Screen):
     def __init__(self, app_ref, **kw):
         super().__init__(name="dashboard", **kw)
         self.app_ref = app_ref
-        root = BoxLayout(orientation="vertical", padding=[dp(12), dp(10)], spacing=dp(8))
+        root = BoxLayout(orientation="vertical", padding=[dp(14), dp(12)], spacing=dp(10))
 
-        top = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
-        self.title_lbl = Label(text="BOOM/CRASH  SPIKE  AGENT", font_size=dp(16), bold=True, color=COL_TEXT, halign="left")
-        self.conn_lbl = Label(text="● offline", font_size=dp(12), color=COL_MUTED, size_hint_x=0.42, halign="right")
+        top = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        self.title_lbl = Label(text="BOOMCRASH", font_size=dp(19), bold=True, color=COL_TEXT, halign="left", valign="middle")
+        self.title_lbl.bind(size=lambda *_: setattr(self.title_lbl, "text_size", self.title_lbl.size))
+        self.conn_lbl = Label(text="● offline", font_size=dp(12), bold=True, color=COL_MUTED, size_hint_x=0.36, halign="right", valign="middle")
+        self.conn_lbl.bind(size=lambda *_: setattr(self.conn_lbl, "text_size", self.conn_lbl.size))
         top.add_widget(self.title_lbl)
         top.add_widget(self.conn_lbl)
         root.add_widget(top)
@@ -196,9 +210,9 @@ class DashboardScreen(Screen):
         self.symbol_btn = Button(
             text="BOOM1000  ·  TAP TO START",
             size_hint_y=None,
-            height=dp(52),
+            height=dp(54),
             background_normal="",
-            background_color=COL_CARD,
+            background_color=COL_CARD2,
             color=COL_TEXT,
             font_size=dp(15),
             bold=True,
@@ -206,21 +220,21 @@ class DashboardScreen(Screen):
         self.symbol_btn.bind(on_release=lambda *_: app_ref.toggle_agent())
         body.add_widget(self.symbol_btn)
 
-        ring_box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(250), padding=[0, dp(6)])
+        ring_box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(264), padding=[0, dp(4)])
         self.ring = RingWidget(size_hint_y=1)
         ring_box.add_widget(self.ring)
-        self.phase_lbl = Label(text="STANDBY", font_size=dp(15), bold=True, color=COL_MUTED, size_hint_y=None, height=dp(28))
+        self.phase_lbl = Label(text="STANDBY", font_size=dp(14), bold=True, color=COL_MUTED, size_hint_y=None, height=dp(30))
         ring_box.add_widget(self.phase_lbl)
         body.add_widget(ring_box)
 
-        grid = GridLayout(cols=2, spacing=dp(8), size_hint_y=None, row_default_height=dp(86))
+        grid = GridLayout(cols=2, spacing=dp(10), size_hint_y=None, row_default_height=dp(92))
         grid.bind(minimum_height=grid.setter("height"))
         self.since = StatCard("TICKS SINCE SPIKE")
-        self.exp_left = StatCard("EXPECTED TICKS LEFT")
-        self.p25 = StatCard("P(SPIKE NEXT 25)")
-        self.p50 = StatCard("P(SPIKE NEXT 50)")
-        self.signal = StatCard("SIGNAL")
-        self.spikes = StatCard("SPIKES SEEN")
+        self.exp_left = StatCard("EXPECTED TICKS LEFT", COL_ACCENT)
+        self.p25 = StatCard("P(SPIKE NEXT 25)", COL_ACCENT2)
+        self.p50 = StatCard("P(SPIKE NEXT 50)", COL_ACCENT2)
+        self.signal = StatCard("SIGNAL", COL_WARN)
+        self.spikes = StatCard("SPIKES SEEN", COL_BOOM)
         for s in (self.since, self.exp_left, self.p25, self.p50, self.signal, self.spikes):
             grid.add_widget(s)
         body.add_widget(grid)
@@ -231,19 +245,21 @@ class DashboardScreen(Screen):
         chart_box.add_widget(self.spark)
         body.add_widget(chart_box)
 
-        btns = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(8))
-        self.start_btn = Button(text="START", background_normal="", background_color=COL_ACCENT, color=(0.02, 0.07, 0.12, 1), bold=True)
+        btns = BoxLayout(size_hint_y=None, height=dp(54), spacing=dp(8))
+        self.start_btn = Button(text="START", background_normal="", background_color=COL_ACCENT, color=(0.02, 0.07, 0.12, 1), bold=True, font_size=dp(14))
         self.start_btn.bind(on_release=lambda *_: app_ref.start_agent())
-        self.stop_btn = Button(text="STOP", background_normal="", background_color=COL_CRASH, color=(1, 1, 1, 1), bold=True, disabled=True)
+        self.stop_btn = Button(text="STOP", background_normal="", background_color=COL_CRASH, color=(1, 1, 1, 1), bold=True, font_size=dp(14), disabled=True)
         self.stop_btn.bind(on_release=lambda *_: app_ref.stop_agent())
-        self.test_btn = Button(text="TEST ON REAL DATA", background_normal="", background_color=COL_CARD, color=COL_ACCENT, bold=True)
+        self.test_btn = Button(text="TEST ON REAL DATA", background_normal="", background_color=COL_CARD2, color=COL_ACCENT, bold=True, font_size=dp(13))
         self.test_btn.bind(on_release=lambda *_: app_ref.run_backtest())
         btns.add_widget(self.start_btn)
         btns.add_widget(self.stop_btn)
         btns.add_widget(self.test_btn)
         body.add_widget(btns)
 
-        self.result_lbl = Label(text="", font_size=dp(12), color=COL_MUTED, size_hint_y=None, height=dp(20), halign="left")
+        self.result_lbl = Label(text="", font_size=dp(12), color=COL_MUTED, size_hint_y=None, height=dp(24), halign="left", valign="top")
+        self.result_lbl.bind(width=lambda *_: setattr(self.result_lbl, "text_size", (self.result_lbl.width, None)))
+        self.result_lbl.bind(texture_size=lambda *_: setattr(self.result_lbl, "height", max(dp(24), self.result_lbl.texture_size[1])))
         body.add_widget(self.result_lbl)
 
         self.log_lbl = Label(text="Pick a symbol in Setup, then START.\nReal Deriv data · no simulator.", font_size=dp(11), color=COL_MUTED, size_hint_y=None, halign="left", valign="top")
@@ -260,16 +276,18 @@ class SettingsScreen(Screen):
     def __init__(self, app_ref, **kw):
         super().__init__(name="setup", **kw)
         self.app_ref = app_ref
-        root = BoxLayout(orientation="vertical", padding=[dp(12), dp(10)], spacing=dp(8))
-        root.add_widget(Label(text="SETUP", font_size=dp(16), bold=True, color=COL_TEXT, size_hint_y=None, height=dp(36), halign="left"))
+        root = BoxLayout(orientation="vertical", padding=[dp(14), dp(12)], spacing=dp(10))
+        title = Label(text="SETUP", font_size=dp(19), bold=True, color=COL_TEXT, size_hint_y=None, height=dp(40), halign="left", valign="middle")
+        title.bind(size=lambda *_: setattr(title, "text_size", title.size))
+        root.add_widget(title)
 
         scroll = ScrollView()
-        body = BoxLayout(orientation="vertical", spacing=dp(6), size_hint_y=None)
+        body = BoxLayout(orientation="vertical", spacing=dp(8), size_hint_y=None)
         body.bind(minimum_height=body.setter("height"))
 
         keys = [s.key for s in all_symbols()]
         body.add_widget(Label(text="SYMBOL", font_size=dp(10), color=COL_MUTED, size_hint_y=None, height=dp(18), halign="left"))
-        self.symbol = Spinner(text=app_ref.cfg.symbol if app_ref.cfg.symbol in keys else keys[0], values=keys, size_hint_y=None, height=dp(48), background_normal="", background_color=COL_CARD2, color=COL_TEXT)
+        self.symbol = Spinner(text=app_ref.cfg.symbol if app_ref.cfg.symbol in keys else keys[0], values=keys, size_hint_y=None, height=dp(52), background_normal="", background_color=COL_CARD2, color=COL_TEXT, bold=True)
         body.add_widget(self.symbol)
 
         self.token = Field("Deriv API token (read + trade)", app_ref.cfg.deriv_api_token, password=True)
@@ -287,11 +305,11 @@ class SettingsScreen(Screen):
         for f in (self.token, self.lots, self.sl, self.tp, self.arm, self.entry, self.timeout, self.cool, self.drift, self.maxlots, self.maxtrades, self.maxloss):
             body.add_widget(f)
 
-        save_btn = Button(text="SAVE SETTINGS", size_hint_y=None, height=dp(54), background_normal="", background_color=COL_ACCENT, color=(0.02, 0.07, 0.12, 1), bold=True)
+        save_btn = Button(text="SAVE SETTINGS", size_hint_y=None, height=dp(54), background_normal="", background_color=COL_ACCENT, color=(0.02, 0.07, 0.12, 1), bold=True, font_size=dp(14))
         save_btn.bind(on_release=lambda *_: self.save())
         body.add_widget(save_btn)
 
-        back_btn = Button(text="BACK TO DASHBOARD", size_hint_y=None, height=dp(48), background_normal="", background_color=COL_CARD, color=COL_TEXT)
+        back_btn = Button(text="BACK TO DASHBOARD", size_hint_y=None, height=dp(48), background_normal="", background_color=COL_CARD2, color=COL_TEXT, bold=True)
         back_btn.bind(on_release=lambda *_: setattr(self.manager, "current", "dashboard"))
         body.add_widget(back_btn)
 
@@ -357,15 +375,19 @@ class BoomCrashApp(App):
         self.sm.add_widget(self.dash)
         self.sm.add_widget(self.setup)
 
-        nav = BoxLayout(size_hint_y=None, height=dp(56), spacing=dp(8), padding=[dp(12), dp(6)])
-        b1 = Button(text="DASHBOARD", background_normal="", background_color=COL_CARD, color=COL_ACCENT, bold=True)
+        nav = BoxLayout(size_hint_y=None, height=dp(60), spacing=dp(8), padding=[dp(14), dp(8)])
+        b1 = Button(text="DASHBOARD", background_normal="", background_color=COL_CARD, color=COL_ACCENT, bold=True, font_size=dp(13))
         b1.bind(on_release=lambda *_: setattr(self.sm, "current", "dashboard"))
-        b2 = Button(text="SETUP", background_normal="", background_color=COL_CARD, color=COL_TEXT, bold=True)
+        b2 = Button(text="SETUP", background_normal="", background_color=COL_CARD, color=COL_TEXT, bold=True, font_size=dp(13))
         b2.bind(on_release=lambda *_: setattr(self.sm, "current", "setup"))
         nav.add_widget(b1)
         nav.add_widget(b2)
 
         root = BoxLayout(orientation="vertical")
+        with root.canvas.before:
+            Color(*COL_BG)
+            self._app_bg = Rectangle(pos=root.pos, size=root.size)
+        root.bind(pos=lambda *_: setattr(self._app_bg, "pos", root.pos), size=lambda *_: setattr(self._app_bg, "size", root.size))
         root.add_widget(self.sm)
         root.add_widget(nav)
 
@@ -426,23 +448,33 @@ class BoomCrashApp(App):
         self.apply_symbol_chip()
         self.log(f"starting on {self.spec.key} — real Deriv ticks")
 
+        eng = self.engine
+        det = self.detector
+        symbol = self.spec.key
+
+        def _feed_spark(price, spiked):
+            try:
+                self.dash.spark.feed(price, spiked=spiked)
+            except Exception:
+                pass
+
         def _run():
             try:
-                self.engine.connect()
-                gen = self.engine.adapter.ticks(self.cfg.symbol)
+                eng.connect()
+                gen = eng.adapter.ticks(symbol)
                 for epoch, price in gen:
                     if self._stop_evt.is_set():
                         break
-                    st = self.engine.on_tick(epoch, price)
-                    spiked = self.detector.update(price)
-                    self.dash.spark.feed(price, spiked=spiked)
+                    eng.on_tick(epoch, price)
+                    spiked = bool(det.update(price))
+                    Clock.schedule_once(lambda *_a, p=price, s=spiked: _feed_spark(p, s), 0)
                     if spiked:
                         self.log(f"SPIKE at {price}")
             except Exception:
                 self.log("engine error: " + traceback.format_exc(limit=1))
             finally:
                 try:
-                    self.engine.adapter.shutdown()
+                    eng.adapter.shutdown()
                 except Exception:
                     pass
 

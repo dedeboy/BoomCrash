@@ -357,13 +357,13 @@ function saveSetup() {
 async function runBacktest() {
   const btn = $("btnBacktest");
   btn.disabled = true;
-  const spec = BC.resolveSymbol(state.config.symbol);
-  logMsg(`downloading ${$("btCount").value} real ticks for ${spec.key}…`);
+  let client = null;
   try {
-    const client = new DerivClient();
+    const spec = BC.resolveSymbol(state.config.symbol);
+    logMsg(`downloading ${$("btCount").value} real ticks for ${spec.key}…`);
+    client = new DerivClient();
     await client.connect();
     const rows = await client.history(spec.key, Number($("btCount").value));
-    client.close();
     if (!rows.length) throw new Error("no ticks returned");
     const res = BC.runBacktest(spec, rows, {
       lots: state.config.lots,
@@ -387,8 +387,9 @@ async function runBacktest() {
     }
     logMsg(`backtest done: ${res.spikes} spikes, ${res.trades} trades, P/L ${res.totalPnl}`);
   } catch (e) {
-    logMsg("backtest failed: " + e.message);
+    logMsg("backtest failed: " + (e && e.message ? e.message : e));
   } finally {
+    if (client) client.close();
     btn.disabled = false;
   }
 }
@@ -417,6 +418,11 @@ function init() {
   setInterval(() => {
     if (state.running) renderLive();
   }, 900);
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
 }
 
 init();

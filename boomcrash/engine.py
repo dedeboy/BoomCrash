@@ -77,6 +77,8 @@ class Engine:
         self.ticks_seen = 0
         self.spikes_seen = 0
         self.connected = False
+        self._account_cache: dict = {}
+        self._account_ts = 0.0
         self._last_signal = {"phase": "drift", "action": "hold", "side": "flat", "reason": "init"}
         if self.memory is not None:
             self.model.add_intervals(self.memory.symbol_intervals(self.spec.key))
@@ -92,11 +94,14 @@ class Engine:
             self.ticks_seen,
             self.spikes_seen,
         )
-        acct = {}
-        try:
-            acct = self.adapter.account()
-        except Exception as exc:
-            acct = {"error": str(exc)}
+        now = time.monotonic()
+        if not self._account_cache or now - self._account_ts > 5.0:
+            try:
+                self._account_cache = self.adapter.account()
+            except Exception as exc:
+                self._account_cache = {"error": str(exc)}
+            self._account_ts = now
+        acct = self._account_cache
         return EngineStatus(
             symbol=self.spec.key,
             kind=self.spec.kind,
@@ -174,6 +179,7 @@ class Engine:
         spiked = self.detector.update(Tick(epoch=epoch, price=price, index=self.ticks_seen))
         if spiked:
             self.spikes_seen += 1
+            self.model.add_interval(interval)
             if self.memory is not None:
                 self.memory.add_interval(self.spec.key, interval)
             cd = build_countdown(

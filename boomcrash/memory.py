@@ -20,10 +20,27 @@ class Memory:
         if p.exists():
             try:
                 data = json.loads(p.read_text() or "{}")
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, OSError, UnicodeError):
                 data = {}
-            mem.intervals = {k: list(map(int, v)) for k, v in data.get("intervals", {}).items()}
-            mem.trades = list(data.get("trades", []))
+            if not isinstance(data, dict):
+                data = {}
+            raw_intervals = data.get("intervals", {})
+            if isinstance(raw_intervals, dict):
+                for key, values in raw_intervals.items():
+                    if not isinstance(values, (list, tuple)):
+                        continue
+                    clean: list[int] = []
+                    for v in values:
+                        try:
+                            n = int(v)
+                        except (TypeError, ValueError):
+                            continue
+                        if n > 0:
+                            clean.append(n)
+                    mem.intervals[str(key)] = clean
+            raw_trades = data.get("trades", [])
+            if isinstance(raw_trades, list):
+                mem.trades = [t for t in raw_trades if isinstance(t, dict)]
         return mem
 
     def save(self) -> None:
