@@ -31,11 +31,19 @@ jobs:
 
       - name: "Build debug APK (kivy/buildozer docker image)"
         run: |
+          set -e
           mkdir -p "$HOME/.buildozer"
-          docker run --rm \
-            -v "$HOME/.buildozer:/home/user/.buildozer" \
-            -v "$PWD/app:/home/user/hostcwd" \
-            kivy/buildozer:latest android debug
+          DOCKER="docker run --rm -v $HOME/.buildozer:/home/user/.buildozer -v $PWD/app:/home/user/hostcwd kivy/buildozer:latest"
+          $DOCKER android debug || true
+          docker run --rm --entrypoint bash -v "$HOME/.buildozer:/home/user/.buildozer" kivy/buildozer:latest -lc '
+            SDK=/home/user/.buildozer/android/platform/android-sdk
+            M=$SDK/tools/bin/sdkmanager
+            yes | $M --sdk_root=$SDK --licenses || true
+            yes | $M --sdk_root=$SDK "build-tools;34.0.0" || true
+            yes | $M --sdk_root=$SDK "platforms;android-33" || true
+            ls $SDK/build-tools || true
+          '
+          $DOCKER android debug
           mkdir -p apk-out
           cp app/bin/*.apk apk-out/ || true
           ls -la apk-out
