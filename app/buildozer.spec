@@ -1,0 +1,29 @@
+[app]
+
+title = BoomCrash
+package.name = boomcrash
+package.domain = org.boomcrash
+source.dir = .
+source.include_exts = py,yaml,json,txt,pem,ttf,png,svg
+source.exclude_dirs = tests,bin,.buildozer,_lib/__pycache__
+version = 1.0.0
+android.numeric_version = 1000000
+
+requirements = python3,kivy,pyjnius,android
+
+orientation = portrait
+fullscreen = 0
+
+android.permissions = INTERNET, WAKE_LOCK, FOREGROUND_SERVICE, POST_NOTIFICATIONS
+services = bckeepalive:service_keepalive.py:foreground:sticky
+android.archs = arm64-v8a
+android.allow_backup = False
+android.release_artifact = apk
+android.api = 33
+android.minapi = 24
+android.ndk = 25b
+android.accept_sdk_license = True
+android.logcat_filters = *:S python:V
+
+log_level = 2
+warn_on_root = True

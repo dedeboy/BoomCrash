@@ -1,0 +1,131 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run tests
+        run: |
+          python -m unittest tests.test_core -v
+          node tests/test_engine_js.js
+
+  windows-exe:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build BoomCrash.exe
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller
+          python -m PyInstaller packaging/windows/boomcrash.spec --noconfirm --clean
+          mkdir dist-assets
+          copy dist\BoomCrash.exe dist-assets\BoomCrash.exe
+          copy packaging\windows\run.bat dist-assets\run.bat
+          copy packaging\windows\README.md dist-assets\README-WINDOWS.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boomcrash-windows
+          path: dist-assets/*
+
+  windows-portable:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build portable zip
+        run: |
+          mkdir -p out
+          zip -r out/BoomCrash-windows-portable.zip boomcrash pc config packaging pyproject.toml README.md install.sh -x "*__pycache__*" "*.pyc"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boomcrash-portable
+          path: out/*.zip
+
+  pwa:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build PWA zip
+        run: |
+          cd pwa && zip -r ../boomcrash-pwa.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boomcrash-pwa
+          path: boomcrash-pwa.zip
+
+  apk:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential zlib1g-dev libffi-dev libssl-dev autoconf automake libtool libltdl-dev pkg-config zip unzip cmake gettext
+      - name: Build debug APK
+        run: |
+          chmod +x build-apk.sh
+          ./build-apk.sh
+          mkdir -p apk-out
+          cp app/bin/*.apk apk-out/ || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boomcrash-apk
+          path: apk-out/*.apk
+          if-no-files-found: warn
+
+  release:
+    needs: [test, windows-exe, windows-portable, pwa, apk]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Attach assets to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -la assets || true
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
+            --title "BoomCrash ${GITHUB_REF_NAME}" \
+            --notes "Boom / Crash spike-timing agent.
+
+- BoomCrash.exe — Windows desktop app (double-click, no Python needed)
+- BoomCrash-windows-portable.zip — portable source package (install.bat)
+- boomcrash-pwa.zip — phone web app (iOS/Android, Add to Home Screen)
+- *.apk — Android app
+
+Real market data only (Deriv / MT5). No simulation. Spike timing is statistical, not certain — demo first." \
+            assets/* || gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" assets/*

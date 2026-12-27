@@ -1,0 +1,64 @@
+"""Config loading: JSON file + environment overrides."""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field, asdict
+from pathlib import Path
+
+from .risk import RiskConfig
+from .strategy import StrategyConfig
+
+DEFAULT_PATH = Path(os.environ.get("BOOMCRASH_CONFIG", "config/boomcrash.json"))
+
+
+@dataclass
+class AppConfig:
+    symbol: str = "BOOM1000"
+    adapter: str = "deriv"
+    lots: float = 0.10
+    stop_loss: float = 0.0
+    take_profit: float = 0.0
+    dry_run: bool = False
+    memory_path: str = "config/memory.json"
+    deriv_app_id: str = ""
+    deriv_api_token: str = ""
+    mt5_bridge_url: str = "http://127.0.0.1:8787"
+    mt5_bridge_token: str = ""
+    strategy: StrategyConfig = field(default_factory=StrategyConfig)
+    risk: RiskConfig = field(default_factory=RiskConfig)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def load(cls, path: str | Path | None = None) -> "AppConfig":
+        p = Path(path) if path else DEFAULT_PATH
+        data = {}
+        if p.exists():
+            try:
+                data = json.loads(p.read_text() or "{}")
+            except json.JSONDecodeError:
+                data = {}
+        strat = StrategyConfig(**data.pop("strategy", {}))
+        risk = RiskConfig(**data.pop("risk", {}))
+        known = {f for f in cls.__dataclass_fields__ if f not in ("strategy", "risk")}
+        filtered = {k: v for k, v in data.items() if k in known}
+        cfg = cls(strategy=strat, risk=risk, **filtered)
+        env_map = {
+            "BOOMCRASH_SYMBOL": "symbol",
+            "BOOMCRASH_ADAPTER": "adapter",
+            "DERIV_API_TOKEN": "deriv_api_token",
+            "DERIV_APP_ID": "deriv_app_id",
+            "MT5_BRIDGE_URL": "mt5_bridge_url",
+            "MT5_BRIDGE_TOKEN": "mt5_bridge_token",
+        }
+        for env, attr in env_map.items():
+            if os.environ.get(env):
+                setattr(cfg, attr, os.environ[env])
+        return cfg
+
+    def save(self, path: str | Path | None = None) -> None:
+        p = Path(path) if path else DEFAULT_PATH
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(self.to_dict(), indent=2))

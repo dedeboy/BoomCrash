@@ -1,0 +1,14 @@
+{
+  "name": "Boom/Crash Spike Agent",
+  "short_name": "BoomCrash",
+  "description": "Tick counter and spike countdown for Boom and Crash indices",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

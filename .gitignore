@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+.buildozer/
+app/bin/
+app/_lib/
+data/
+config/memory.json
+dist/
+dist-assets/
+apk-out/
+out/
+*.egg-info/
+.pytest_cache/
