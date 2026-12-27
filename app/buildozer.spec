@@ -26,5 +26,10 @@ android.build_tools_version = 34.0.0
 android.accept_sdk_license = True
 android.logcat_filters = *:S python:V
 
+# p4a
+# pinned: the 2026.x python-for-android pipeline breaks on Android-tagged
+# wheels for the app's python deps; v2024.01.21 is the last stable recipe set
+p4a.branch = v2024.01.21
+
 log_level = 2
 warn_on_root = True
