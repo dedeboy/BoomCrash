@@ -4,22 +4,30 @@ Counts ticks on Boom and Crash synthetic indices, estimates **how many ticks are
 likely left before the next spike**, closes the drift trade just before the
 expected spike and opens in the spike direction.
 
-## What’s new in v1.2.1
+## What’s new in v1.3.0
 
-* **Professional EA-bot terminal redesign** across the PWA, desktop (Windows/macOS/Linux)
-  and Android/iOS apps: new robot/EA logo and launcher icon, slate-navy terminal palette,
-  blue/cyan accents, EA terminology (Terminal, Market tape, Strategy tester, EA setup,
-  Risk manager) and a cleaner instrument layout.
-* **Stable Android signing key** configured in `buildozer.spec` (Gradle signing
-  config points at the repo debug keystore): all builds from v1.2.1 onward share
-  one certificate and update in place. Older v1.0–v1.2.0 APKs used ephemeral CI
-  debug keys, so uninstall the old app once before installing v1.2.1.
-* **Agent reliability:** broker/order and position errors are contained instead of
-  stopping the engine; the phone app now auto-reconnects the Deriv tick stream with
-  backoff; Android TLS loads the bundled `certifi` CA store.
-* **Fixes carried from v1.1.1:** Android Kivy startup crash (`make_label` duplicate
-  `valign`), causal backtests, PWA live interval learning, stream shutdown, server
-  token redaction and MT5 tick de-duplication.
+* **Rebuilt the EA trading terminal UI** across the installable web app (`pwa/`):
+  desktop-style workstation layout with a sidebar workspace, top status bar
+  (symbol, live equity, connection), spike countdown dial with model threshold
+  markers, live telemetry grid, risk & execution meters, account/feed panel and
+  an EA journal.
+* **New Market tape** chart: axes and UTC time labels, spike triangles and
+  dashed markers, last-price tag, session high/low/range and live tick rate.
+* **Rebuilt Strategy tester and EA setup**: grouped settings panels with
+  strategy presets (Conservative / Balanced / Aggressive), token show/hide,
+  sample-trades table, cleaner result tiles and a dedicated save bar.
+* **Refreshed identity**: redesigned EA robot terminal launcher icon, slate-navy
+  terminal palette, tabular monospace market data, focus-visible states and
+  reduced-motion support.
+* Android signing remains stable from v1.2.1 onward (older v1.0–v1.2.0 APKs used
+  ephemeral CI debug keys, so uninstall those once before installing v1.3.0).
+
+**Fixes carried from v1.2.1 and earlier:** broker/order and position errors are
+contained instead of stopping the engine; the phone app auto-reconnects the
+Deriv tick stream with backoff; Android TLS loads the bundled `certifi` CA
+store; Android Kivy startup crash (`make_label` duplicate `valign`), causal
+backtests, PWA live interval learning, stream shutdown, server token redaction
+and MT5 tick de-duplication.
 
 **Real market data only. No paper trading, no simulator.** Every tick comes from
 Deriv (live WebSocket + `ticks_history`) or from your MT5 account through the
@@ -51,16 +59,16 @@ No profitability is promised. Spike timing is **statistical, not certain** — s
    * **Android**: install the APK from the GitHub Actions artifact (or build
      `./build-apk.sh`), or open the web app link below.
    * **iPhone**: Safari → open the web app → Share → **Add to Home Screen**.
-   * The web app is a real app: ring countdown, live tick chart, TEST screen
-     (real-data backtests) and a SETUP screen for everything.
-2. **Open SETUP** inside the app:
+   * The web app is a real app: ring countdown, live tick chart, Strategy tester
+     (real-data backtests) and EA setup for everything.
+2. **Open EA setup** inside the app:
    * pick your symbol (Boom/Crash 300/500/600/1000)
    * paste your **Deriv API token** (Settings → API token, `read` + `trade`)
    * set lots, stop loss / take profit
    * tune the spike strategy (arm threshold, spike timeout, cooldown, drift)
    * set risk limits (max lots, max trades/day, max daily loss)
-   * **SAVE SETTINGS**
-3. **Press START** on the dashboard. It streams **real Deriv ticks**, counts
+   * **Save EA settings**
+3. **Press Start EA bot** on the dashboard. It streams **real Deriv ticks**, counts
    them, shows the spike countdown ring, and trades the pre-spike strategy.
 
 To install the web app you can host the `pwa/` folder anywhere (GitHub Pages
@@ -83,8 +91,8 @@ screens, real-data backtests. Download from the GitHub **Releases** page:
 * **Linux** — `BoomCrash-linux-x86_64.tar.gz`, then
   `sudo ./install-linux.sh` (adds the app-menu entry).
 
-First run on every platform: **SETUP** panel → paste Deriv API token →
-**SAVE EA SETTINGS** → **START EA BOT**.
+First run on every platform: **EA setup** panel → paste Deriv API token →
+**Save EA settings** → **Start EA bot**.
 
 ---
 
@@ -234,6 +242,9 @@ tests/                 unit tests (deterministic fixtures + optional real CSV)
 
 ```bash
 python3 -m unittest tests.test_core -v
+node tests/test_engine_js.js
+node tests/test_pwa_dom.js
+python3 tests/test_kivy_startup.py
 ```
 
 Unit tests use fixed tick fixtures (not a market simulator). To validate the

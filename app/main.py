@@ -41,24 +41,24 @@ from boomcrash.engine import Engine, EngineConfig
 from boomcrash.memory import Memory
 from boomcrash.symbols import all_symbols, resolve
 
-Window.clearcolor = (0.027, 0.051, 0.094, 1)
+Window.clearcolor = (0.0275, 0.0431, 0.0706, 1)
 
-COL_INK = (0.027, 0.051, 0.094, 1)
-COL_INK2 = (0.043, 0.082, 0.149, 1)
-COL_PANEL = (0.059, 0.114, 0.200, 1)
-COL_PANEL2 = (0.075, 0.137, 0.239, 1)
-COL_WELL = (0.024, 0.043, 0.078, 1)
-COL_LINE = (0.114, 0.200, 0.329, 1)
-COL_LINE_SOFT = (0.086, 0.157, 0.267, 1)
-COL_TEXT = (0.914, 0.945, 1.0, 1)
-COL_MUTED = (0.518, 0.600, 0.722, 1)
-COL_PRIMARY = (0.231, 0.510, 0.965, 1)
-COL_AMBER = (0.961, 0.620, 0.043, 1)
-COL_AQUA = (0.133, 0.827, 0.933, 1)
-COL_BOOM = (0.133, 0.773, 0.369, 1)
-COL_CRASH = (0.937, 0.267, 0.267, 1)
+COL_INK = (0.0275, 0.0431, 0.0706, 1)
+COL_INK2 = (0.0392, 0.0667, 0.1098, 1)
+COL_PANEL = (0.051, 0.0863, 0.1412, 1)
+COL_PANEL2 = (0.0667, 0.1098, 0.1765, 1)
+COL_WELL = (0.0235, 0.0392, 0.0667, 1)
+COL_LINE = (0.1059, 0.1647, 0.2549, 1)
+COL_LINE_SOFT = (0.0784, 0.1255, 0.2039, 1)
+COL_TEXT = (0.9176, 0.9490, 0.9843, 1)
+COL_MUTED = (0.4941, 0.5765, 0.6784, 1)
+COL_PRIMARY = (0.3020, 0.6235, 1.0, 1)
+COL_AMBER = (0.9412, 0.7255, 0.0431, 1)
+COL_AQUA = (0.1765, 0.8314, 0.7490, 1)
+COL_BOOM = (0.0863, 0.7804, 0.5176, 1)
+COL_CRASH = (0.9176, 0.2235, 0.2627, 1)
 COL_WARN = COL_AMBER
-COL_GRID = (0.055, 0.118, 0.204, 1)
+COL_GRID = (0.050, 0.086, 0.141, 1)
 
 PHASE_COLOR = {"warmup": COL_MUTED, "normal": COL_AQUA, "due": COL_AMBER, "overdue": COL_CRASH}
 STEP_NAMES = ("drift", "armed", "spike", "cool")

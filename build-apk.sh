@@ -24,7 +24,7 @@ fi
 echo "==> staging engine + dependencies into app/_lib"
 rm -rf app/_lib
 mkdir -p app/_lib
-cp -r boomcrash config app/_lib/
+cp -R boomcrash config app/_lib/
 "$PY" -m pip install -q -t app/_lib websocket-client 2>/dev/null || true
 find app/_lib -name '*.so' -delete
 find app/_lib -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
@@ -35,7 +35,7 @@ if ! "$PY" -c "import buildozer" >/dev/null 2>&1; then
 fi
 
 MODE="debug"
-TARGET="android debug"
+TARGET=(android debug)
 if [ "${RELEASE:-0}" = "1" ]; then
   KEYSTORE="$(pwd)/ci/keystore/boomcrash.p12"
   if [ ! -f "$KEYSTORE" ]; then
@@ -44,17 +44,18 @@ if [ "${RELEASE:-0}" = "1" ]; then
     echo "P4A_RELEASE_KEYSTORE_PASSWD / P4A_RELEASE_KEYALIAS_PASSWD"
     exit 1
   fi
+  : "${P4A_RELEASE_KEYSTORE_PASSWD:?set P4A_RELEASE_KEYSTORE_PASSWD}"
+  : "${P4A_RELEASE_KEYALIAS_PASSWD:?set P4A_RELEASE_KEYALIAS_PASSWD}"
+  export P4A_RELEASE_KEYSTORE_PASSWD P4A_RELEASE_KEYALIAS_PASSWD
   export P4A_RELEASE_KEYSTORE="$KEYSTORE"
-  export P4A_RELEASE_KEYSTORE_PASSWD
   export P4A_RELEASE_KEYALIAS="${P4A_RELEASE_KEYALIAS:-boomcrash}"
-  export P4A_RELEASE_KEYALIAS_PASSWD
   MODE="release"
-  TARGET="android release"
+  TARGET=(android release)
 fi
 
 echo "==> building $MODE APK (first build downloads the Android SDK/NDK, be patient)"
 cd app
-"$PY" -m buildozer $TARGET
+"$PY" -m buildozer "${TARGET[@]}"
 
 APK="$(ls -1t bin/*.apk 2>/dev/null | head -1 || true)"
 if [ -z "$APK" ]; then
@@ -66,4 +67,4 @@ echo "==> done: $APK"
 echo "Install on your phone (allow 'unknown sources'), then:"
 echo "  1. pick a Boom/Crash symbol"
 echo "  2. choose adapter: deriv / mt5 in config/boomcrash.json"
-echo "  3. START AGENT - watch the spike countdown"
+echo "  3. Start EA bot - watch the spike countdown"

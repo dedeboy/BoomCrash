@@ -2,14 +2,14 @@
 
 title = BoomCrash EA
 icon.filename = %(source.dir)s/data/icon.png
-android.presplash_color = #070d18
+android.presplash_color = #070b12
 package.name = boomcrash
 package.domain = org.boomcrash
 source.dir = .
 source.include_exts = py,yaml,json,txt,pem,ttf,png,svg
 source.exclude_dirs = tests,bin,.buildozer,_lib/__pycache__
-version = 1.2.1
-android.numeric_version = 1020100
+version = 1.3.0
+android.numeric_version = 1030000
 
 requirements = python3,kivy,pyjnius,android,boomcrash_signing
 

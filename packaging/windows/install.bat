@@ -39,9 +39,9 @@ echo.
 echo ============================================
 echo   Installed. Open "BoomCrash" from the
 echo   Desktop or Start menu.
-echo   1. SETUP tab - paste your Deriv API token
+echo   1. EA setup tab - paste your Deriv API token
 echo   2. pick symbol / lots / risk limits
-echo   3. SAVE SETTINGS - then START AGENT
+echo   3. Save EA settings - then Start EA bot
 echo ============================================
 pause
 exit /b 0

@@ -1,4 +1,4 @@
-const CACHE = "boomcrash-ea-v5";
+const CACHE = "boomcrash-ea-v6";
 const ASSETS = [
   "./",
   "./index.html",

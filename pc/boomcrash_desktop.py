@@ -35,21 +35,21 @@ from boomcrash.memory import Memory
 from boomcrash.symbols import all_symbols, resolve
 from boomcrash.ticks import Tick
 
-INK = "#070d18"
-INK_2 = "#0b1526"
-PANEL = "#0f1d33"
-PANEL_2 = "#13233d"
-WELL = "#060b14"
-LINE = "#1d3354"
-LINE_SOFT = "#162844"
-TEXT = "#e9f1ff"
-MUTED = "#8499b8"
-AMBER = "#3b82f6"
-AMBER_HI = "#60a5fa"
-AQUA = "#22d3ee"
-BOOM = "#22c55e"
-CRASH = "#ef4444"
-WARN = "#f59e0b"
+INK = "#070b12"
+INK_2 = "#0a111c"
+PANEL = "#0d1624"
+PANEL_2 = "#111c2d"
+WELL = "#060a11"
+LINE = "#1b2a41"
+LINE_SOFT = "#142034"
+TEXT = "#eaf2fb"
+MUTED = "#7e93ad"
+AMBER = "#4d9fff"
+AMBER_HI = "#6ab0ff"
+AQUA = "#2dd4bf"
+BOOM = "#16c784"
+CRASH = "#ea3943"
+WARN = "#f0b90b"
 
 PHASE_COLOR = {"warmup": MUTED, "normal": AQUA, "due": WARN, "overdue": CRASH}
 FONT = "Segoe UI"
@@ -105,11 +105,11 @@ class App(tk.Tk):
                         lightcolor=PANEL_2, darkcolor=PANEL_2, font=(FONT, 10, "bold"), padding=(12, 8))
         style.map("TButton", background=[("active", LINE)], foreground=[("active", TEXT)])
         style.configure("Start.TButton", background=AMBER, foreground="#f8fbff",
-                        bordercolor=AMBER, lightcolor=AMBER_HI, darkcolor="#d99a37")
+                        bordercolor=AMBER, lightcolor=AMBER_HI, darkcolor="#2d6fd0")
         style.map("Start.TButton", background=[("active", AMBER_HI)], foreground=[("active", "#f8fbff")])
         style.configure("Stop.TButton", background="", foreground=CRASH,
-                        bordercolor="#5b3038", lightcolor=INK_2, darkcolor=INK_2)
-        style.map("Stop.TButton", background=[("active", "#24181c")])
+                        bordercolor="#5a2a33", lightcolor=INK_2, darkcolor=INK_2)
+        style.map("Stop.TButton", background=[("active", "#2a151b")])
         style.configure("Ghost.TButton", background=INK_2, foreground=AQUA,
                         bordercolor=LINE, lightcolor=INK_2, darkcolor=INK_2)
         style.map("Ghost.TButton", background=[("active", PANEL_2)])
@@ -646,13 +646,13 @@ class App(tk.Tk):
         self.signal_var.set(text)
         self.signal_reason_var.set(reason)
         color = BOOM if side == "buy" else CRASH if side == "sell" else MUTED
-        bg = "#123324" if side == "buy" else "#361a1f" if side == "sell" else PANEL_2
+        bg = "#0f2e25" if side == "buy" else "#331a20" if side == "sell" else PANEL_2
         self.side_lbl.configure(text=side, fg=color, bg=bg)
 
     def _update_phase_rail(self, phase: str) -> None:
         for name, lbl in self.phase_steps.items():
             if name == phase:
-                lbl.configure(fg=AMBER, bg="#162a4a")
+                lbl.configure(fg=AMBER, bg="#14273f")
             else:
                 lbl.configure(fg=MUTED, bg=WELL)
 
@@ -660,14 +660,14 @@ class App(tk.Tk):
         c = self.ring
         c.delete("all")
         cx, cy, r = 165, 160, 122
-        c.create_oval(cx - r, cy - r, cx + r, cy + r, outline="#162844", width=12)
+        c.create_oval(cx - r, cy - r, cx + r, cy + r, outline=LINE_SOFT, width=12)
         for i in range(12):
             ang = math.radians(i * 30)
             x0 = cx + (r + 18) * math.cos(ang)
             y0 = cy + (r + 18) * math.sin(ang)
             x1 = cx + (r + 25) * math.cos(ang)
             y1 = cy + (r + 25) * math.sin(ang)
-            c.create_line(x0, y0, x1, y1, fill="#2a4f7a", width=2)
+            c.create_line(x0, y0, x1, y1, fill=LINE, width=2)
         sweep = max(0.0, min(1.0, progress)) * 359.9
         if sweep > 0.2:
             c.create_arc(cx - r, cy - r, cx + r, cy + r, start=90, extent=-sweep,
@@ -687,7 +687,7 @@ class App(tk.Tk):
         if len(rows) < 2:
             for i in range(5):
                 y = pad_t + (i / 4) * (h - pad_t - pad_b)
-                c.create_line(pad_l, y, w - pad_r, y, fill="#0d1d33")
+                c.create_line(pad_l, y, w - pad_r, y, fill=LINE_SOFT)
             c.create_text(w / 2, h / 2, text="waiting for real Deriv ticks…", fill=MUTED, font=(FONT, 11))
             return
         prices = [r[1] for r in rows]
@@ -702,7 +702,7 @@ class App(tk.Tk):
 
         for i in range(5):
             y = pad_t + (i / 4) * (h - pad_t - pad_b)
-            c.create_line(pad_l, y, w - pad_r, y, fill="#0d1d33")
+            c.create_line(pad_l, y, w - pad_r, y, fill=LINE_SOFT)
             val = hi - (i / 4) * span
             c.create_text(pad_l - 8, y, text=f"{val:.3f}", anchor="e", fill=MUTED, font=(FONT, 8))
 
@@ -710,7 +710,7 @@ class App(tk.Tk):
         for i, row in enumerate(rows):
             pts.extend((px(i), py(row[1])))
         area = pts + [px(len(rows) - 1), h - pad_b, pad_l, h - pad_b]
-        c.create_polygon(*area, fill="#0b1d33", outline="")
+        c.create_polygon(*area, fill="#0c1b2e", outline="")
         c.create_line(*pts, fill=AQUA, width=2, smooth=False)
 
         active_spec = self.engine.spec if self.engine is not None else self.spec

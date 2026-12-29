@@ -14,5 +14,5 @@ install -Dm755 "$HERE/usr/bin/BoomCrash" /usr/local/bin/BoomCrash
 install -Dm644 "$HERE/usr/share/applications/boomcrash.desktop" /usr/share/applications/boomcrash.desktop
 
 echo "BoomCrash installed. Launch it from your app menu, or run: BoomCrash"
-echo "First run: SETUP panel -> paste Deriv API token -> SAVE -> START AGENT."
+echo "First run: EA setup panel -> paste Deriv API token -> Save EA settings -> Start EA bot."
 echo "Real market data only. No simulation. Demo first."

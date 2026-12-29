@@ -18,6 +18,7 @@ const state = {
   ticks: [],
   spikes: [],
   account: null,
+  lastEquity: 0,
   lastSignal: { phase: "standby", action: "hold", side: "flat", reason: "Select a symbol in EA setup, then start the EA bot." },
   config: loadConfig(),
 };
@@ -29,6 +30,28 @@ const ACTION_LABEL = {
   close_all: "Close position",
   blocked: "Blocked by risk manager",
 };
+
+const PRESETS = {
+  conservative: { armPNext25: 0.45, spikePNext25: 0.65, spikeTimeout: 40, cooldownTicks: 30, driftMinProgress: 0.25, maxSpikeAttempts: 1 },
+  balanced: { armPNext25: 0.35, spikePNext25: 0.50, spikeTimeout: 60, cooldownTicks: 20, driftMinProgress: 0.15, maxSpikeAttempts: 1 },
+  aggressive: { armPNext25: 0.25, spikePNext25: 0.35, spikeTimeout: 80, cooldownTicks: 10, driftMinProgress: 0.08, maxSpikeAttempts: 2 },
+};
+
+function setText(id, value) {
+  const el = $(id);
+  if (el) el.textContent = value;
+}
+
+function setStyle(id, prop, value) {
+  const el = $(id);
+  if (el && el.style) el.style[prop] = value;
+}
+
+function formatMoney(value, signed) {
+  const n = Number(value) || 0;
+  const sign = signed && n > 0 ? "+" : n < 0 ? "-" : "";
+  return sign + "$" + Math.abs(n).toFixed(2);
+}
 
 function loadConfig() {
   const base = {
@@ -88,6 +111,7 @@ function saveMemory(symbol, intervals) {
 
 function renderLogLine(timeText, msg, kind) {
   const box = $("logBox");
+  if (!box) return;
   const empty = box.querySelector(".log-empty");
   if (empty) empty.remove();
   const line = document.createElement("div");
@@ -114,6 +138,7 @@ function logMsg(msg, kind = "info") {
 
 function restoreLog() {
   const box = $("logBox");
+  if (!box) return;
   let hist = [];
   try {
     hist = JSON.parse(localStorage.getItem(LOG_KEY) || "[]");
@@ -132,6 +157,7 @@ function restoreLog() {
 let toastTimer = null;
 function toast(msg) {
   const el = $("toast");
+  if (!el) return;
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(toastTimer);
@@ -139,22 +165,26 @@ function toast(msg) {
 }
 
 function setConn(on, text) {
-  $("connDot").className = "dot" + (on ? " on" : "");
-  $("connText").textContent = text;
+  const dot = $("connDot");
+  if (dot) dot.className = "dot" + (on ? " on" : "");
+  setText("connText", text);
 }
 
 function setSideTag(side) {
   const el = $("sideTag");
+  if (!el) return;
   el.className = "tag " + (side === "buy" ? "buy" : side === "sell" ? "sell" : "flat");
   el.textContent = (side || "flat").toLowerCase();
 }
 
 function setPhasePill(phase) {
   const pill = $("phasePill");
+  if (!pill) return;
   const p = phase || "standby";
   pill.textContent = p;
   pill.className = "phase " + (p === "standby" ? "warmup" : p);
-  $("ringWrap").dataset.phase = p;
+  const wrap = $("ringWrap");
+  if (wrap) wrap.dataset.phase = p;
 }
 
 function updatePhaseRail(phase) {
@@ -165,11 +195,80 @@ function updatePhaseRail(phase) {
 
 function updateSymbolLabels(spec) {
   if (!spec) return;
-  $("symTitle").textContent = spec.label;
-  $("symKind").textContent = `${spec.kind === "boom" ? "spikes upward" : "spikes downward"} · mean ${spec.meanInterval} ticks`;
+  setText("symTitle", spec.label);
+  setText("symKind", `${spec.kind === "boom" ? "spikes upward" : "spikes downward"} · mean ${spec.meanInterval} ticks`);
   const pill = $("symPill");
-  pill.textContent = spec.key;
-  pill.className = "pill " + spec.kind;
+  if (pill) {
+    pill.textContent = spec.key;
+    pill.className = "pill mono " + spec.kind;
+  }
+  setText("sideSymbol", spec.key);
+}
+
+function updateAccountUi() {
+  const acct = state.account;
+  if (acct) {
+    const bal = Number(acct.balance);
+    const text = Number.isFinite(bal) ? formatMoney(bal, false) : "—";
+    setText("accBalance", text);
+    setText("accBalanceBig", text);
+    setText("accLogin", acct.loginid || "—");
+    setText("accCurrency", acct.currency || "USD");
+  } else {
+    setText("accBalance", "—");
+    setText("accBalanceBig", "—");
+    setText("accLogin", "—");
+    setText("accCurrency", "USD");
+  }
+  setText("accLots", Number(state.config.lots || 0.1).toFixed(2) + " lots");
+  setText("accMode", state.config.token ? "read + trade" : "read only");
+}
+
+function updateRiskUi() {
+  const risk = state.risk;
+  const cfg = (risk && risk.config) || state.config.risk;
+  if (!cfg) return;
+  const trades = risk ? risk.tradesToday : 0;
+  const maxTrades = Math.max(1, Number(cfg.maxTradesPerDay || 1));
+  const daily = risk ? risk.dailyPnl : 0;
+  const maxLoss = Math.max(0, Number(cfg.maxDailyLoss || 0));
+  const dd = risk && risk.peakEquity && state.lastEquity ? Math.max(0, risk.peakEquity - state.lastEquity) : 0;
+  const maxDd = Math.max(0, Number(cfg.maxDrawdown || 0));
+  setText("riskTrades", `${trades} / ${maxTrades}`);
+  setText("riskDaily", formatMoney(daily, true));
+  setText("riskDd", formatMoney(dd, false));
+  setStyle("riskTradesFill", "width", Math.min(100, (trades / maxTrades) * 100).toFixed(1) + "%");
+  setStyle("riskDailyFill", "width", maxLoss ? Math.min(100, (Math.max(0, -daily) / maxLoss) * 100).toFixed(1) + "%" : "0%");
+  setStyle("riskDdFill", "width", maxDd ? Math.min(100, (dd / maxDd) * 100).toFixed(1) + "%" : "0%");
+  let label = "standby";
+  if (risk && risk.latched) label = "risk latch · " + risk.latchReason;
+  else if (state.running) label = "active";
+  setText("riskState", label);
+}
+
+function updateChartStats() {
+  const n = state.ticks.length;
+  if (!n) {
+    setText("chartHigh", "—");
+    setText("chartLow", "—");
+    setText("chartRange", "—");
+    setText("tickRate", "—");
+    return;
+  }
+  const recent = state.ticks.slice(-260).map((t) => t[1]);
+  const hi = Math.max(...recent);
+  const lo = Math.min(...recent);
+  setText("chartHigh", hi.toFixed(3));
+  setText("chartLow", lo.toFixed(3));
+  setText("chartRange", (hi - lo).toFixed(3));
+  if (n > 1) {
+    const start = Math.max(0, n - 20);
+    const span = state.ticks[n - 1][0] - state.ticks[start][0];
+    const count = n - 1 - start;
+    setText("tickRate", span > 0 ? (count / span).toFixed(2) + " /s" : "—");
+  } else {
+    setText("tickRate", "—");
+  }
 }
 
 function renderLive() {
@@ -182,64 +281,85 @@ function renderLive() {
 
   if (cd) {
     const progress = Math.min(1, cd.progress);
-    $("sinceNum").textContent = cd.ticksSinceSpike.toLocaleString();
-    $("ringFg").style.strokeDashoffset = String(RING_LEN * (1 - progress));
+    setText("sinceNum", cd.ticksSinceSpike.toLocaleString());
+    setStyle("ringFg", "strokeDashoffset", String(RING_LEN * (1 - progress)));
     setPhasePill(cd.phase);
-    $("expLeft").textContent = Math.round(cd.expectedRemaining).toLocaleString();
-    $("p25").textContent = (cd.pNext25 * 100).toFixed(1) + "%";
-    $("p50").textContent = (cd.pNext50 * 100).toFixed(1) + "%";
-    $("spikesSeen").textContent = String(cd.spikeCount);
-    $("meanInt").textContent = String(Math.round(cd.meanInterval));
-    $("modelSamples").textContent = String(cd.modelSamples);
+    setText("expLeft", Math.round(cd.expectedRemaining).toLocaleString());
+    setText("p25", (cd.pNext25 * 100).toFixed(1) + "%");
+    setText("p50", (cd.pNext50 * 100).toFixed(1) + "%");
+    setText("spikesSeen", String(cd.spikeCount));
+    setText("meanInt", String(Math.round(cd.meanInterval)));
+    setText("modelSamples", String(cd.modelSamples));
+    setText("ringSub", `next 25 ticks · ${(cd.pNext25 * 100).toFixed(0)}%`);
   } else {
-    $("sinceNum").textContent = "0";
-    $("ringFg").style.strokeDashoffset = String(RING_LEN);
-    $("expLeft").textContent = "—";
-    $("p25").textContent = "—";
-    $("p50").textContent = "—";
-    $("spikesSeen").textContent = "0";
-    $("meanInt").textContent = "—";
-    $("modelSamples").textContent = "0";
+    setText("sinceNum", "0");
+    setStyle("ringFg", "strokeDashoffset", String(RING_LEN));
+    setText("expLeft", "—");
+    setText("p25", "—");
+    setText("p50", "—");
+    setText("spikesSeen", "0");
+    setText("meanInt", "—");
+    setText("modelSamples", "0");
+    setText("ringSub", "awaiting model");
     setPhasePill("standby");
   }
 
   const sig = state.lastSignal;
   const label = ACTION_LABEL[sig.action] || sig.action || "hold";
   const side = sig.side && sig.side !== "flat" ? ` · ${sig.side}` : "";
-  $("signalText").textContent = sig.phase === "standby" ? "standby" : label + side;
-  $("signalReason").textContent = sig.reason || "—";
+  setText("signalText", sig.phase === "standby" ? "standby" : label + side);
+  setText("signalReason", sig.reason || "—");
   setSideTag(sig.side);
+  const card = $("signalCard");
+  if (card) {
+    card.dataset.side = sig.side || "flat";
+    card.dataset.action = sig.action || "hold";
+  }
   updatePhaseRail(sig.phase);
 
   if (state.ticks.length) {
-    $("lastPrice").textContent = String(state.ticks[state.ticks.length - 1][1]);
-    $("bufLen").textContent = String(state.ticks.length);
+    const last = state.ticks[state.ticks.length - 1][1];
+    setText("lastPrice", String(last));
+    setText("bufLen", String(state.ticks.length));
   }
+  updateChartStats();
 
   let mem = [];
   try {
     mem = spec ? loadMemory(spec.key) : [];
   } catch {}
-  $("memSamples").textContent = String(mem.length);
-  $("memMean").textContent = mem.length
-    ? String(Math.round(mem.reduce((a, b) => a + b, 0) / mem.length))
-    : "—";
+  setText("memSamples", String(mem.length));
+  setText("memMean", mem.length ? String(Math.round(mem.reduce((a, b) => a + b, 0) / mem.length)) : "—");
+
+  updateAccountUi();
+  updateRiskUi();
+
+  const botState = state.running ? "running" : state.connecting ? "connecting" : "stopped";
+  const botEl = $("sideBotState");
+  if (botEl) {
+    botEl.textContent = botState;
+    botEl.className = state.running ? "state-live" : "";
+  }
+  setText("sidePhase", cd ? cd.phase : "standby");
+  setText("sideSpikes", cd ? String(cd.spikeCount) : "0");
+  setText("sessionClock", new Date().toISOString().slice(11, 19) + " UTC");
 }
 
 function drawChart() {
   const canvas = $("tickChart");
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const W = canvas.width;
   const H = canvas.height;
   ctx.clearRect(0, 0, W, H);
 
-  const padL = 64;
-  const padR = 22;
-  const padT = 26;
-  const padB = 38;
+  const padL = 72;
+  const padR = 48;
+  const padT = 30;
+  const padB = 46;
   const ticks = state.ticks.slice(-260);
-  const gridColor = "rgba(196,226,220,.09)";
-  const labelColor = "rgba(147,173,167,.85)";
+  const gridColor = "rgba(148,163,184,.09)";
+  const labelColor = "rgba(126,147,173,.9)";
 
   if (ticks.length < 2) {
     ctx.strokeStyle = gridColor;
@@ -252,7 +372,7 @@ function drawChart() {
       ctx.stroke();
     }
     ctx.fillStyle = labelColor;
-    ctx.font = "20px 'Avenir Next', 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "18px 'Avenir Next', 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("waiting for real Deriv ticks…", W / 2, H / 2);
     return;
@@ -265,7 +385,7 @@ function drawChart() {
   const x = (i) => padL + (i / (ticks.length - 1)) * (W - padL - padR);
   const y = (p) => H - padB - ((p - min) / span) * (H - padT - padB);
 
-  ctx.font = "16px 'Avenir Next', 'Segoe UI', system-ui, sans-serif";
+  ctx.font = "13px 'SFMono-Regular', Consolas, monospace";
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
   for (let i = 0; i <= 4; i++) {
@@ -281,15 +401,37 @@ function drawChart() {
     ctx.fillText(val.toFixed(3), padL - 10, gy);
   }
 
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  for (let i = 0; i <= 4; i++) {
+    const idx = Math.round((i / 4) * (ticks.length - 1));
+    const gx = x(idx);
+    ctx.strokeStyle = "rgba(148,163,184,.05)";
+    ctx.beginPath();
+    ctx.moveTo(gx, padT);
+    ctx.lineTo(gx, H - padB);
+    ctx.stroke();
+    const ep = Number(ticks[idx][0]);
+    if (Number.isFinite(ep) && ep > 0) {
+      ctx.fillStyle = labelColor;
+      const d = new Date(ep * 1000);
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      const ss = String(d.getSeconds()).padStart(2, "0");
+      ctx.fillText(`${hh}:${mm}:${ss}`, gx, H - padB + 12);
+    }
+  }
+
   const grad = ctx.createLinearGradient(0, padT, 0, H - padB);
-  grad.addColorStop(0, "rgba(93,217,200,.28)");
-  grad.addColorStop(1, "rgba(93,217,200,0)");
+  grad.addColorStop(0, "rgba(77,159,255,.24)");
+  grad.addColorStop(1, "rgba(77,159,255,0)");
   ctx.beginPath();
   ctx.moveTo(x(0), y(prices[0]));
   for (let i = 1; i < prices.length; i++) ctx.lineTo(x(i), y(prices[i]));
-  ctx.strokeStyle = "#5dd9c8";
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#4d9fff";
+  ctx.lineWidth = 2.4;
   ctx.lineJoin = "round";
+  ctx.lineCap = "round";
   ctx.stroke();
   ctx.lineTo(x(prices.length - 1), H - padB);
   ctx.lineTo(x(0), H - padB);
@@ -304,40 +446,59 @@ function drawChart() {
     if (i < 0 || i >= ticks.length) continue;
     const px = x(i);
     const py = y(prices[i]);
-    ctx.strokeStyle = up ? "rgba(66,217,156,.4)" : "rgba(255,113,128,.4)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = up ? "rgba(22,199,132,.35)" : "rgba(234,57,67,.35)";
+    ctx.lineWidth = 1.2;
     ctx.setLineDash([4, 6]);
     ctx.beginPath();
     ctx.moveTo(px, padT);
     ctx.lineTo(px, H - padB);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = up ? "#42d99c" : "#ff7180";
+    ctx.fillStyle = up ? "#16c784" : "#ea3943";
     ctx.beginPath();
     if (up) {
       ctx.moveTo(px, py - 7);
-      ctx.lineTo(px - 9, py - 23);
-      ctx.lineTo(px + 9, py - 23);
+      ctx.lineTo(px - 8, py - 21);
+      ctx.lineTo(px + 8, py - 21);
     } else {
       ctx.moveTo(px, py + 7);
-      ctx.lineTo(px - 9, py + 23);
-      ctx.lineTo(px + 9, py + 23);
+      ctx.lineTo(px - 8, py + 21);
+      ctx.lineTo(px + 8, py + 21);
     }
     ctx.closePath();
     ctx.fill();
   }
 
   const last = prices[prices.length - 1];
-  ctx.fillStyle = "#f4b94f";
+  const lastX = x(prices.length - 1);
+  const lastY = y(last);
+  ctx.fillStyle = "rgba(240,185,11,.16)";
   ctx.beginPath();
-  ctx.arc(x(prices.length - 1), y(last), 4.5, 0, Math.PI * 2);
+  ctx.arc(lastX, lastY, 10, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = "#f0b90b";
+  ctx.beginPath();
+  ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tag = last.toFixed(3);
+  ctx.font = "13px 'SFMono-Regular', Consolas, monospace";
+  let tw = 60;
+  try {
+    const measured = ctx.measureText ? ctx.measureText(tag) : null;
+    if (measured && Number.isFinite(measured.width)) tw = measured.width;
+  } catch {}
+  const bx = Math.min(lastX + 10, W - padR - tw - 16);
+  const by = Math.max(padT + 4, Math.min(lastY - 14, H - padB - 24));
+  ctx.fillStyle = "rgba(13,22,36,.94)";
+  ctx.fillRect(bx, by, tw + 14, 22);
+  ctx.strokeStyle = "rgba(240,185,11,.5)";
+  ctx.lineWidth = 1;
+  if (ctx.strokeRect) ctx.strokeRect(bx, by, tw + 14, 22);
+  ctx.fillStyle = "#f5e6b8";
   ctx.textAlign = "left";
-  ctx.textBaseline = "bottom";
-  ctx.font = "16px 'Avenir Next', 'Segoe UI', system-ui, sans-serif";
-  ctx.fillStyle = "#eef6f2";
-  const lx = Math.min(x(prices.length - 1) + 10, W - padR - 84);
-  ctx.fillText(last.toFixed(3), lx, Math.max(padT + 16, y(last) - 8));
+  ctx.textBaseline = "middle";
+  ctx.fillText(tag, bx + 7, by + 11);
 }
 
 function onLiveTick(epoch, price) {
@@ -365,13 +526,17 @@ function onLiveTick(epoch, price) {
   const cd = BC.buildCountdown(state.spec, state.model, det.ticksSinceSpike, det.totalTicks, det.spikeCount);
   const sig = state.strategy.onCountdown(cd);
   state.lastSignal = sig;
+  const logKey = `${sig.phase}|${sig.action}|${sig.side}|${sig.reason}`;
   if (sig.action === "close_all") {
-    logMsg(`${sig.phase}: ${sig.reason}`, "action");
+    if (logKey !== state._logSig) logMsg(`${sig.phase}: ${sig.reason}`, "action");
   } else if (sig.action === "open_spike" || sig.action === "open_drift") {
     const kind = sig.action === "open_spike" ? "spike" : "action";
-    logMsg(`${sig.phase}: ${sig.action.replace("_", " ")} ${sig.side} — ${sig.reason}`, kind);
+    if (logKey !== state._logSig) {
+      logMsg(`${sig.phase}: ${sig.action.replace("_", " ")} ${sig.side} — ${sig.reason}`, kind);
+    }
     maybeTrade(sig);
   }
+  state._logSig = logKey;
   renderLive();
   if (state.ticks.length % 3 === 0) drawChart();
 }
@@ -381,12 +546,13 @@ function maybeTrade(sig) {
   if (!cfg.token) {
     if (!state._warnedNoToken) {
       state._warnedNoToken = true;
-      logMsg("No API token — signals only, orders disabled. Add one in Setup.", "error");
+      logMsg("No API token — signals only, orders disabled. Add one in EA setup.", "error");
     }
     return;
   }
   if (!state.client || !state.risk) return;
   const equity = Number((state.account && state.account.balance) || 0);
+  state.lastEquity = equity;
   if (equity > 0) state.risk.onEquity(equity);
   const now = Date.now() / 1000;
   const [ok, why] = state.risk.checkOpen(cfg.lots, 0, equity, now);
@@ -425,6 +591,8 @@ async function startAgent() {
   state.ticks = [];
   state.spikes = [];
   state.account = null;
+  state.lastEquity = 0;
+  state._logSig = "";
   state.lastSignal = { phase: "standby", action: "hold", side: "flat", reason: "Connecting to real Deriv ticks…" };
   const client = new DerivClient();
   state.client = client;
@@ -452,6 +620,10 @@ async function startAgent() {
         return;
       }
       state.account = acct;
+      if (state.risk && Number(acct.balance) > 0) {
+        state.lastEquity = Number(acct.balance);
+        state.risk.onEquity(state.lastEquity);
+      }
       logMsg(`Authorized as ${acct.loginid || "account"} · balance ${acct.balance ?? "?"}.`);
     } else {
       logMsg("No API token — live ticks only, orders disabled.");
@@ -488,6 +660,7 @@ async function startAgent() {
 function stopAgent() {
   state.running = false;
   state.connecting = false;
+  state._logSig = "";
   if (state.client) {
     state.client.close();
     state.client = null;
@@ -529,7 +702,7 @@ function numOr(value, fallback) {
 
 function fillSetup() {
   const sel = $("cfgSymbol");
-  if (!sel.options.length) {
+  if (sel && !sel.options.length) {
     for (const s of BC.SYMBOLS) {
       const o = document.createElement("option");
       o.value = s.key;
@@ -538,7 +711,7 @@ function fillSetup() {
     }
   }
   const c = state.config;
-  sel.value = c.symbol;
+  if (sel) sel.value = c.symbol;
   $("cfgToken").value = c.token;
   $("cfgLots").value = c.lots;
   $("cfgSL").value = c.sl;
@@ -585,6 +758,40 @@ function saveSetup() {
   renderLive();
 }
 
+function renderSampleTrades(trades) {
+  const body = $("btTradesBody");
+  if (!body) return;
+  while (body.children.length) body.removeChild(body.children[0]);
+  if (!trades || !trades.length) {
+    const tr = document.createElement("tr");
+    tr.className = "empty-row";
+    const td = document.createElement("td");
+    td.setAttribute("colspan", "6");
+    td.textContent = "No trades were taken in this sample.";
+    tr.appendChild(td);
+    body.appendChild(tr);
+    return;
+  }
+  trades.forEach((t, i) => {
+    const tr = document.createElement("tr");
+    const cells = [
+      { text: String(i + 1) },
+      { text: (t.side || "").toUpperCase() },
+      { text: String(t.openIndex) },
+      { text: String(t.closeIndex) },
+      { text: formatMoney(t.pnl, true), cls: t.pnl >= 0 ? "pos" : "neg" },
+      { text: String(t.reason || "") },
+    ];
+    for (const c of cells) {
+      const td = document.createElement("td");
+      td.textContent = c.text;
+      if (c.cls) td.className = c.cls;
+      tr.appendChild(td);
+    }
+    body.appendChild(tr);
+  });
+}
+
 async function runBacktest() {
   const btn = $("btnBacktest");
   const status = $("btStatus");
@@ -613,6 +820,9 @@ async function runBacktest() {
     $("btDd").textContent = String(res.maxDrawdown);
     $("btP50").textContent = String(res.intervalP50);
     $("btP90").textContent = String(res.intervalP90);
+    const pnlEl = $("btPnl");
+    if (pnlEl) pnlEl.className = "v " + (res.totalPnl >= 0 ? "good" : "bad");
+    renderSampleTrades(res.sampleTrades);
     if (res.events && res.events.length) {
       const ints = res.events.map((e) => e.interval).filter((n) => n > 0);
       if (ints.length) saveMemory(spec.key, loadMemory(spec.key).concat(ints));
@@ -629,6 +839,20 @@ async function runBacktest() {
     if (client) client.close();
     btn.disabled = false;
   }
+}
+
+function applyPreset(name) {
+  const preset = PRESETS[name];
+  if (!preset) return;
+  const c = state.config;
+  const merged = Object.assign({}, c.strategy, preset);
+  $("cfgArm").value = merged.armPNext25;
+  $("cfgEntry").value = merged.spikePNext25;
+  $("cfgTimeout").value = merged.spikeTimeout;
+  $("cfgCool").value = merged.cooldownTicks;
+  $("cfgDrift").value = merged.driftMinProgress;
+  $("cfgAttempts").value = merged.maxSpikeAttempts;
+  toast(`${name.charAt(0).toUpperCase()}${name.slice(1)} preset loaded — save to apply`);
 }
 
 function init() {
@@ -651,10 +875,24 @@ function init() {
     toast("Learned model cleared");
     renderLive();
   });
+  const toggleToken = $("btnToggleToken");
+  if (toggleToken) {
+    toggleToken.addEventListener("click", () => {
+      const input = $("cfgToken");
+      if (!input) return;
+      const reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      toggleToken.textContent = reveal ? "Hide" : "Show";
+    });
+  }
+  document.querySelectorAll("[data-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => applyPreset(btn.getAttribute("data-preset")));
+  });
   renderLive();
   drawChart();
   setInterval(() => {
     if (state.running) renderLive();
+    setText("sessionClock", new Date().toISOString().slice(11, 19) + " UTC");
   }, 900);
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {

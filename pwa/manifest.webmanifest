@@ -1,14 +1,17 @@
 {
-  "name": "BoomCrash EA — Trading Terminal",
+  "name": "BoomCrash EA \u2014 Trading Terminal",
   "short_name": "BoomCrash",
   "description": "BoomCrash EA: algorithmic spike-timing expert advisor for Boom and Crash synthetic indices on real Deriv market data.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#070d18",
-  "theme_color": "#070d18",
+  "background_color": "#070b12",
+  "theme_color": "#070b12",
   "orientation": "portrait",
-  "categories": ["finance", "utilities"],
+  "categories": [
+    "finance",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "icon.svg",
